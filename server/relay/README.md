@@ -1,73 +1,88 @@
-# 摸鱼功德簿 · 联机中继服务（moyu-relay）
+# 联机中继（server/relay）
 
-好友联机用的轻量消息中继：单机 Node.js + WebSocket + SQLite，**不计算、不校验任何功德数值**，只做房间汇聚、状态转发与最小分享态存储。与桌面端「默认离线」定位配套，关闭联机时桌面端零网络。
-
-> 当前进度：服务端已可独立运行并通过端到端冒烟；桌面端已接入（设置第八组 + 修行房页），可双端联机。
+一个单机 WebSocket 中继：负责房间汇聚、状态转发、好友关系与社交互动。**不接收账本明细，不参与计分。**
 
 ## 一、本地运行
 
 ```bash
 cd server/relay
 npm install
-npm start            # 默认端口 8080，数据库 ./data/relay.db
-curl http://127.0.0.1:8080/healthz
+npm start                 # 默认 ws://127.0.0.1:8080
+npm test                  # 协议与存储测试
 ```
 
-运行测试与端到端冒烟：
-
-```bash
-npm test             # 协议与存储单测（node --test）
-npm start &          # 另开终端启动服务后：
-npm run smoke        # 两客户端 注册→建房→加入→状态互见→看榜→分享→解散 全链路
-```
+健康检查：`GET /healthz` → `{"status":"ok","rooms":0,"connections":0,"uptimeSec":0,"db":"ok"}`
 
 ## 二、环境变量
 
+完整模板见 [`.env.example`](.env.example)。
+
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `PORT` | 8080 | 监听端口（对外由 Caddy/Nginx 反代 443） |
-| `HOST` | 0.0.0.0 | 监听地址 |
-| `DB_PATH` | ./data/relay.db | SQLite 单文件路径 |
-| `TOKEN_SECRET` | dev-secret-change-me | **生产必须修改**，用于签发设备访问凭据 |
-| `TRUST_PROXY` | 0 | 反代后置 1，才信任 `X-Forwarded-For` 识别客户端真实 IP |
-| `MAX_ROOMS` / `MAX_MEMBERS` | 100 / 8 | 全服房间数 / 单房人数上限 |
-| `MAX_CONN_PER_IP` | 5 | 单 IP 连接上限 |
-| `MSG_PER_SEC` | 10 | 单连接消息频率上限 |
-| `STATE_MIN_INTERVAL_MS` | 2000 | 状态上报最小间隔 |
-| `IDLE_ROOM_MINUTES` | 30 | 房间空闲自动解散时间 |
-| `DISCONNECT_GRACE_MS` | 60000 | 断线成员保留期 |
-| `TLS_CERT` / `TLS_KEY` | 空 | 直接由 Node 提供 https/wss 时填写证书路径；建议改用 Caddy 自动 HTTPS |
+| `PORT` / `HOST` | `8080` / `0.0.0.0` | 监听 |
+| `WS_PATH` | `/ws` | WebSocket 路径 |
+| `DB_PATH` | `./data/relay.db` | SQLite；Node 18 自动回退 JSON |
+| `TOKEN_SECRET` | 开发默认值 | 生产必须修改；空值或默认值拒绝启动 |
+| `TRUST_PROXY` | `0` | 反代后置 `1`，才信任 `X-Forwarded-For` |
+| `MAX_ROOMS` / `MAX_MEMBERS` | `100` / `8` | 房间与成员上限 |
+| `MAX_CONN_PER_IP` | `5` | 单 IP 连接上限 |
+| `MSG_PER_SEC` | `10` | 单连接消息速率 |
+| `CREATE_PER_HOUR` / `REGISTER_PER_HOUR` | `3` / `5` | 建房与设备注册限流 |
+| `MAX_MESSAGE_BYTES` | `4096` | 单条消息上限 |
+| `IDLE_ROOM_MINUTES` | `30` | 空房回收 |
+| `DISCONNECT_GRACE_MS` | `60000` | 断线宽限 |
 
-## 三、协议（节选）
+## 三、身份与好友
 
-统一信封：`{ v, type, ts, seq, payload }`，单条 ≤4KB，`type` 白名单：
+- **修行号**：6 位，字符集 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`（去除 0/O/1/I），统一大写。
+- **好友申请**：按修行号发起，目标在线时实时收到事件；离线则上线后拉取列表。
+- **好友关系**：写入存储，服务重启不丢。
+- **在线状态**：`friend-list` 每项带 `online`。
 
-`hello / welcome / room-create / room-join / room-leave / room-dissolved / roster / peer-state / board / share-offer / share-card / error / ping / pong`
+| 方向 | 消息 | 载荷 |
+| --- | --- | --- |
+| 客户端 → | `friend-request`（旧名 `friend-add`） | `{ friendCode }` |
+| 客户端 → | `friend-request-list` | `{}` |
+| 客户端 → | `friend-request-accept` / `friend-request-reject` | `{ fromDeviceId }` |
+| 服务端 → | `friend-request` | `{ fromDeviceId, fromName, fromSeal, fromFriendCode, fromTitleM, fromTitleF }` |
+| 服务端 → | `friend-request-list` | `{ requests: [...] }` |
+| 服务端 → | `friend-list` | `{ friends: [{ deviceId, name, seal, titleM, titleF, friendCode, online, status }] }` |
 
-- `peer-state` 仅接受：`deviceId / name / seal / titleM / titleF / status / deltaM / deltaF`；携带手记、行止、备注等账本字段会被服务端拒收。
-- 榜单单据仅来自客户端上报的今日双值增量，服务端原样排序转发，不做计分。
+错误码：`ALREADY_FRIEND`、`FRIEND_NOT_FOUND`、`FRIEND_SELF`、`FRIEND_CODE_INVALID`、`FRIEND_OFFLINE`、`NOT_FRIEND`。
 
-## 四、部署到华为云 ECS
+## 四、房间与邀请
 
-完整上线 runbook 见 [`deploy/DEPLOY.md`](deploy/DEPLOY.md)，涵盖服务器初始化、部署、systemd、Caddy 自动 HTTPS、验收、备份、回滚与计费提醒。
+- 建房：`room-create` → `roster`（含房间码）。
+- 加入：`room-join { roomCode }`。
+- 邀请：`friend-invite { toDeviceId }`，仅限好友且在线；对方收到 `friend-invite { fromDeviceId, fromName, fromFriendCode, roomCode }`，接受即调用 `room-join`。
+- 房间码加入保留，作为好友邀请之外的备用方式。
+- 房主操作：`room-announce`、`room-kick`、`room-transfer-host`、`room-dissolve`。
 
-也可用 auto-deploy skill 自动化：在本仓库根目录让智能体把 `server/relay` 部署到华为云 ECS（应用名 moyu-relay、监听 8080、健康检查 `/healthz`、环境变量 `TOKEN_SECRET` 与 `DB_PATH=/opt/moyu-relay/data/relay.db`），部署后执行健康检查并输出报告。安全组默认只放行 22（建议限源）与 443，中继监听 8080 仅本机可达；对外 wss 由 Caddy/Nginx 反代 443 终止 TLS，中国大陆 443 对外服务需已完成 ICP 备案的域名。清理时让 auto-deploy skill 按 `.auto-deploy` 内 Terraform 状态 destroy，确认 ECS/EIP/安全组均已删除，避免持续计费。
+## 五、房内互动
 
-## 五、systemd 常驻（已在 ECS 上）
+- 聊天与表情：`chat`，服务端广播 `chat`。
+- 组队专注：`focus-start` / `focus-stop`，广播 `focus-state`、`team-progress`。
+- 同修打气：`cheer`，广播 `cheer`、`cheer-board`。
+- 判词墙：`verdict-like`、`verdict-consensus`，广播 `verdict-board`、`verdict-consensus`。
+- 房间周报：`room-report-request` → `room-report`。
 
-```bash
-sudo useradd -r -s /usr/sbin/nologin relay || true
-sudo mkdir -p /opt/moyu-relay && sudo cp -r . /opt/moyu-relay
-cd /opt/moyu-relay && npm install --omit=dev
-echo 'TOKEN_SECRET=请替换为足够随机的长字符串' | sudo tee /opt/moyu-relay/.env
-sudo cp deploy/relay.service /etc/systemd/system/relay.service
-sudo systemctl daemon-reload && sudo systemctl enable --now relay
-curl http://127.0.0.1:8080/healthz
-```
+所有进站字段经过白名单与长度校验；分享卡只包含昵称、印章、称号与双值，不含明细。
 
-## 六、安全与隐私约束
+## 六、存储
 
-- wss（TLS）以外不对外暴露；明文 ws 仅限本机调试。
-- 本地口令绝不参与联机鉴权；服务端不存手记/行止/事项/快照/判词历史等账本数据。
-- 日志只记录事件类型、结果与设备摘要（哈希前 8 位），不记录消息明文。
-- 房间解散即清空该房间全部数据；设备连续 90 天不活跃可清理。
+`lib/store.mjs` 提供两套一致实现：
+
+- `SqliteRelayStore`（Node 22+ 的 `node:sqlite`）
+- `JsonRelayStore`（Node 18 或 `RELAY_FORCE_JSON=1`）
+
+表/集合：设备、房间、成员、状态、分享卡、好友关系、好友申请。
+
+## 七、部署
+
+systemd、Caddy、HTTPS、验收与销毁见 [部署文档](../../docs/DEPLOYMENT.md)；生产加固见 `deploy/DEPLOY.md`。
+
+## 八、与 1.x 的差异
+
+- 好友码升级为 6 位修行号；旧客户端发送非 6 位码会被拒绝（`FRIEND_CODE_INVALID`）。
+- `friend-add` 保留为发起申请的别名。
+- 好友关系与申请改为持久化；此前仅存内存。

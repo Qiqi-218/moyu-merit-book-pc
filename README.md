@@ -1,158 +1,173 @@
-# 摸鱼功德簿
+# 摸鱼功德簿 2.0
 
-把待办、习惯、专注计时与情绪记录，折算成「正念值」与「逍遥值」两项互不抵消的功德，用本地判词、称号与卷宗给出温和反馈的桌面修行工具。
+把待办、习惯、专注与情绪，折算成「正念值」与「逍遥值」两项互不抵消的功德，用判词、称号、卷宗与修行房给出温和反馈。
 
-- 本地单机、无需联网、无需注册，数据只存本机；
-- Electron + Vue 3 + TypeScript + Pinia + Vue Router（hash 模式）；
-- 主进程是唯一可信数据源，渲染层只做界面；
-- 图表全部为手写内联 SVG，无 UI 库、图表库、CSS 框架、图标库、dayjs、axios。
+**网页版（主）**：<http://119.3.176.200:3000> —— 浏览器打开，邀请码注册，登录即用。
+**桌面版（归档）**：Windows 安装包见 [Releases](https://github.com/Qiqi-218/moyu-merit-book-pc/releases/latest)，保留全部单机能力，但 2.0 起不再新增功能。
 
-近期新增：修行周报、全局速记（`Ctrl+Shift+S`）、专注环境音（本地合成，无音频文件）、年度修行热力图、事项批量整理、温和回顾提醒，以及判官判词升级与独立「情绪日记」页。
+## 一、它是什么
 
-**只想用不想开发？** 无需装 Node，从 [GitHub Releases](https://github.com/Qiqi-218/moyu-merit-book-pc/releases/latest) 下载 `moyu-merit-book-Setup-1.3.0.exe`（安装版）或 `moyu-merit-book-1.3.0-portable.exe`（免安装版），双击运行即可。
+- **双轨计分**：正念与逍遥各自累积、互不抵消；完成课业、打卡、专注、写手记、记情绪都会留下痕迹。
+- **温和反馈**：每日判词、称号阶梯、成就解锁、周报与热力图，只描述趋势，不评判好坏。
+- **两种形态，一套业务**：网页版按账号隔离账本；桌面版默认离线、数据只存本机。
+- **联机修行**：6 位修行号、好友申请、在线邀入房，房间内可聊天、组队专注、打气与判词互动。
 
-## 一、运行与校验
+## 二、核心能力
 
-> 新队友请先读 [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md)：含环境要求、常见安装报错的排查表与一键修复脚本 `scripts/fix-binaries.ps1`。
+| 模块 | 内容 |
+| --- | --- |
+| 修身 | 今日概览、双值卡片、今日课业、判词卡、速记 |
+| 修行事项 | 待办 / 习惯 / 原则三类事项，按日生成课业，批量改期与归档 |
+| 番茄钟 | 正计时 / 倒计时、暂停恢复、记入课业、环境音（本地合成） |
+| 修心 | 月历、手记、情绪记录、月度情绪分布 |
+| 情绪 | 近 30 天情绪强度、情绪占比、按日回顾 |
+| 卷宗 | 今日 / 本周 / 每日结算、趋势、归档、搜索 |
+| 灵台 | 个人档案、称号、成就、年度热力图 |
+| 修行房 | 修行号、道友、申请、建房、邀入房、房内互动 |
+| 设置 | 外观、提醒、联机、数据备份与规则 |
+
+## 三、两种形态
+
+### 网页版（推荐）
+
+- 地址：<http://119.3.176.200:3000>
+- 账号：邀请码注册，每个账号一份独立账本；密码使用 scrypt 哈希，会话 HttpOnly Cookie。
+- 联机：登录后进入「修行房」，自动填入中继地址 `ws://119.3.176.200:8080`。
+- 适配：桌面与手机浏览器均可使用；手机端侧栏为抽屉导航。
+
+### 桌面版（归档）
+
+- 从 Releases 下载 `摸鱼功德簿 Setup 2.0.0.exe`（安装）或 `摸鱼功德簿 2.0.0.exe`（便携）。
+- 默认离线、零网络请求；数据位于系统用户目录的 `data/moyu.json`，可导出 JSON 备份。
+- 2.0 起不再新增功能，协议与网页版保持兼容。
+
+## 四、快速开始
+
+### 使用网页版
+
+1. 打开 <http://119.3.176.200:3000>，点「持邀请码入道」。
+2. 填写邀请码、用户名、密码，注册后自动登录。
+3. 按「首次入道」三步完成建档，进入首页。
+4. 需要联机时进入「修行房」→ 连接中继 → 把修行号发给道友。
+
+详细说明见 [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md)。
+
+### 本地开发
 
 ```bash
 npm install
+npm run dev             # Electron 开发模式
+npm run build:web       # 构建网页版（web-dist + out/web-server）
 npm run typecheck
 npm run test
-npm run build
-npm run dist:win      # 生成 Windows NSIS / portable 安装包
+npm run lint
+npm run lint:guard
 ```
 
-辅助命令：
+本地启动网页版：
 
 ```bash
-npm run dev           # 开发模式
-npm run lint:guard    # 裸色值 / 外链 / 禁用文案三项红线检查
-npm run test:cov      # 覆盖率
-npm run pack          # 免安装目录
+node out/web-server/index.mjs
+# 默认 http://127.0.0.1:3000
 ```
 
-### 本环境实测结果
+需要账号时设置邀请码：
 
-| 校验 | 命令 | 结果 |
-| --- | --- | --- |
-| 类型检查（主进程） | `tsc -p tsconfig.node.json --noEmit` | exit 0，0 error |
-| 类型检查（渲染层） | `tsc -p tsconfig.web.json --noEmit` | exit 0，0 error |
-| 单元测试 | `npm run test` | 14 个测试文件、71 个用例全部通过，exit 0 |
-| 构建 | `npm run build` | `out/main`、`out/preload`、`out/renderer/index.html`、`out/renderer/mini-timer.html` 均生成，exit 0 |
-| 设计红线 | `npm run lint:guard` | 三项脚本均通过 |
-| 桌面实机 | `npm run dev` | 启动进入入道/解锁/首页，入道提交、课业打卡、每日结算与打包链路实机走通 |
-| Windows 安装包 | `npm run dist:win` | 本地产出 `release/摸鱼功德簿 Setup 1.3.0.exe`（NSIS，约 87MB）与 `release/摸鱼功德簿 1.3.0.exe`（portable，约 87MB）及 blockmap；产物不入库，发布时上传至 GitHub Releases |
+```bash
+WEB_INVITE_CODES=MYCODE2026 WEB_DEFAULT_RELAY_URL=ws://127.0.0.1:8080 node out/web-server/index.mjs
+```
 
-> **环境说明**：Windows 非管理员首次执行 `dist:win` 时，electron-builder 解压 winCodeSign 工具包会因「创建符号链接特权」报错（缺的只是 macOS 侧 dylib 链接，Windows 打包不使用）。若遇到，可开启系统「开发者模式」或以管理员运行一次；也可以手动把 `winCodeSign-2.6.0.7z` 解压到 `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0\` 后重跑。Electron 运行时异常时运行 `scripts/fix-binaries.ps1` 一键修复，详见 `docs/GETTING_STARTED.md`。
+### 部署
 
-## 联机服务（可选）
+单机 ECS 部署、Node 22、systemd、HTTPS 与备案要求，见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
 
-桌面端默认离线、零网络；如需好友联机，仓库内附带一个可独立部署的轻量中继服务（`server/relay/`，Node.js + WebSocket + SQLite），可按华为云 auto-deploy Skill 部署到单台 ECS（2C4G 起步）。
+## 五、联机 2.0
 
-- 运行与部署：见 [`server/relay/README.md`](server/relay/README.md)（本地运行、环境变量、systemd、Caddy 反代、auto-deploy 指令与资源清理）。
-- 本地校验：`cd server/relay && npm install && npm test && npm run smoke`（协议/存储单测 + 两客户端全链路冒烟）。
-- 边界：中继只做房间汇聚、状态转发与「今日判词 + 称号」单卡分享，**不接收账本明细、不参与任何计分**；桌面端联机 UI 为下一阶段接入，当前版本桌面端仍为纯单机。
+- **修行号**：注册时分配的 6 位码（去除 0/O/1/I），终身不变，同一账号换浏览器也不变。
+- **好友**：输入对方修行号发送申请，对方在「修行房」接受或拒绝；好友关系保存在中继数据库中。
+- **房间**：建房后得到房间码，可在好友列表一键邀请在线道友；对方收到邀请后一键入房。
+- **房间内**：聊天、表情、房主公告、组队专注、同修打气、判词墙、房间周报。
+- **边界**：中继只负责房间汇聚、状态转发与展示；不接收账本明细，不参与计分。
 
-## 二、架构
+协议细节见 [`server/relay/README.md`](server/relay/README.md)。
+
+## 六、架构
 
 ```
 shared 契约层（类型 / IPC 通道 / Result / 校验 / 规则）
         ↓
-domain 纯函数（业务日 / 进度 / 计分 / 结算 / 判词 / 称号 / 成就 / 聚合 / 示例）
+domain 纯函数（业务日 / 进度 / 计分 / 结算 / 判词 / 称号 / 成就 / 聚合）
         ↓
-store 数据层（JSON 仓库 / 串行写队列 / 原子写 / 备份 / 迁移 / 索引）
+services 业务服务（桌面与网页共用；仅 app/backup 依赖 Electron）
         ↓
-services 服务层（14 个域服务，唯一允许同时依赖 domain + store + Electron 的层）
+桌面：Electron IPC（107 通道 + 事件）      网页：server/web（HTTP + SSE）
+        ↓                                        ↓
+renderer：同一套 Vue 页面，经 window.moyu 适配（Electron IPC / HTTP）
         ↓
-ipc + preload（69 个 invoke 通道 + 9 个事件，入参守卫）
-        ↓
-renderer（Vue 3 页面 + Pinia 界面缓存，只能经 window.moyu 触达主进程）
+server/relay：WebSocket 中继（修行号 / 好友 / 房间 / 专注 / 打气 / 判词）
 ```
 
-安全基线：`contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、`webSecurity: true`、`webviewTag: false`；preload 只暴露 `window.moyu`，不暴露 `ipcRenderer`；主进程对所有 IPC 入参做结构、类型、长度、枚举、数值范围与原型污染键校验；运行时通过 CSP 与 `webRequest` 双重拦截外部网络。
+- `src/main/ipc/channelHandlers.ts` 不含 Electron 依赖，桌面与网页共用同一套通道业务。
+- 网页版每个账号一套 `JsonStore` + `ServiceContext`，联机会话按账号隔离（`OnlineSession` + `WeakMap`）。
+- 桌面端渲染层保持零网络：`scripts/check-no-network.mjs` 对 `src/renderer`（除 `src/renderer/src/web/`）强制检查。
 
-## 三、目录结构
+更多细节见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+
+## 七、目录结构
 
 ```
 hwict/
-├─ package.json / package-lock.json
-├─ electron.vite.config.ts
-├─ electron-builder.json          # electron-builder 配置（JSON 等价于 yml）
-├─ tsconfig.json / tsconfig.node.json / tsconfig.web.json
-├─ vitest.config.ts / eslint.config.mjs
-├─ build/                         # icon.png / icon.ico
-├─ resources/                     # default-rules.json / tray 图标
-├─ scripts/                       # 图标与规则生成、三项红线检查
-├─ docs/                          # 验收清单、规则说明
-└─ src/
-   ├─ shared/                     # result / ipc / constants / validators / defaultRules / types
-   ├─ main/
-   │  ├─ index.ts                 # 生命周期、单实例、窗口、托盘、通知、快捷键
-   │  ├─ windows/                 # 主窗 / 迷你计时窗
-   │  ├─ desktop/                 # tray / menu / shortcuts / notifications / autostart
-   │  ├─ ipc/                     # channels / guard / registerHandlers
-   │  ├─ services/                # 14 个域服务
-   │  ├─ domain/                  # 纯函数与单测
-   │  ├─ store/                   # JSON 仓库、原子写、写队列、备份、迁移、索引
-   │  └─ utils/                   # id / hash / time / password / logger / result
-   ├─ preload/                    # 白名单 window.moyu
-   └─ renderer/
-      ├─ index.html / mini-timer.html
-      └─ src/
-         ├─ App.vue / router / api / stores / composables / utils
-         ├─ components/layout | common | charts
-         ├─ views/                # 14 个页面
-         └─ styles/               # tokens / themes / base / motion
+├─ src/
+│  ├─ shared/            契约与类型（含 107 个 IPC 通道）
+│  ├─ main/              主进程：业务服务、存储、联机、IPC
+│  │  ├─ ipc/            通道映射（channelHandlers 可被网页复用）
+│  │  ├─ online/         WebSocket 客户端与按账号隔离的联机会话
+│  │  ├─ services/       业务服务
+│  │  └─ store/          JSON 存储、原子写、备份、迁移
+│  ├─ preload/           window.moyu 桥接（桌面）
+│  └─ renderer/          Vue 3 页面
+│     ├─ src/web/        网页版入口、window.moyu HTTP 适配、登录页
+│     └─ src/views/      16 个页面
+├─ server/
+│  ├─ relay/             联机中继（WebSocket + SQLite/JSON）
+│  └─ web/               网页版服务（账号 / 107 通道 HTTP / SSE / 静态托管）
+├─ scripts/              构建、守卫、修复脚本
+├─ docs/                 上手、架构、部署、验收、规则
+└─ electron-builder.json 桌面安装包配置
 ```
 
-## 四、数据与持久化
+## 八、质量与测试
 
-- 主文档：`app.getPath('userData')/data/moyu.json`
-- 写入顺序：序列化 → 复制上一版到 `.bak` → 写 `.tmp` → `fsync` → `rename` 原子替换
-- 写入串行化：同一时刻只有一个落盘任务，写操作成功后才更新内存镜像与界面
-- 备份：启动、每日首次写入、导入前、手动备份四类触发；`backups/` 最多保留 30 份
-- 迁移：`schemaVersion` 逐级迁移，缺失迁移会中止而不是静默升级
-- 规则：外置 `data/rules.json`，加载顺序 `data/rules.json → resources/rules/default-rules.json → 内置常量`
-- 导出的 JSON 会把口令哈希与盐置空；变更日志与系统通知不含手记正文与口令
+| 项 | 命令 | 当前结果 |
+| --- | --- | --- |
+| 类型检查 | `npm run typecheck` | 0 error |
+| 单元测试 | `npm test` | 22 个文件 / 81 用例通过 |
+| 中继测试 | `cd server/relay && npm test` | 11 用例通过 |
+| 代码规范 | `npm run lint` | 0 warning |
+| 设计红线 | `npm run lint:guard` | 裸色值 / 零网络 / 文案三项通过 |
+| 桌面构建 | `npm run build` | 成功 |
+| 网页构建 | `npm run build:web` | 成功 |
 
-## 五、计分与结算摘要
+网页版另有真实浏览器验收：双账号修行号隔离、好友申请、接受、建房、邀入房、双人同房，均已在公网实测通过。
 
-- 标签系数 = `0.5 + 权重`；无标签按权重 0.5 计，即系数 1.0
-- 待办完成 8 / 2；习惯每次打卡 5 / 2；习惯达标额外 5 / 2；专注每满 10 分钟 3 / 1；手记前 3 篇 3 / 6；正文 ≥100 字额外 0 / 2
-- 单笔 ≤ 30，每人每业务日每条线 ≤ 80；达到上限增量记 0，但活动仍入库、进度仍推进
-- 冲正写入负数流水，不删除原流水；已结算日期会重算当日快照并顺延之后累计
-- 业务日：固定 `Asia/Shanghai`，日界线默认 04:00，用 `Intl` 朴素时间法计算，不依赖系统时区
-- 判词：按当日双值增量分三档，再用 `hash(businessDate#profileId#tier#tag#emotion)` 稳定选择 9 条模板之一
-- 称号：正念 / 逍遥各 0、100、300、600；成就 12 条，解锁后不可撤销
+## 九、数据与安全
 
-完整规则见 [`docs/rules.md`](docs/rules.md)。
+- 网页版：账号密码 scrypt 加盐哈希，会话 7 天；每个账号独立目录 `data/users/<uid>`；邀请码注册，单码最多 5 个账号。
+- 桌面版：数据只存本机；`contextIsolation`、`sandbox`、`nodeIntegration: false`；CSP 与 `webRequest` 双重拦截外部网络。
+- 中继：进站字段白名单、限流、断线宽限、`X-Forwarded-For` 仅在 `TRUST_PROXY=1` 时信任；SSH 禁密码登录。
+- 备份：桌面版支持 JSON 导出/导入；网页版暂不提供文件导出，数据在服务端目录内。
 
-## 六、快捷键
+## 十、文档
 
-| 组合键 | 作用 |
-| --- | --- |
-| `Ctrl+1~4` | 修身 / 修行事项 / 番茄钟 / 修心 |
-| `Ctrl+N` | 立一桩修行 |
-| `Ctrl+Shift+D` | 写手记 |
-| `Ctrl+Shift+T` | 开始 / 暂停计时（全局，可在设置关闭） |
-| `Ctrl+K` | 命令面板 |
-| `Ctrl+F` | 聚焦事项搜索 |
-| `Esc` | 关闭弹窗 / 命令面板 |
-| `F11` | 全屏 |
-| `←/→`、`↑/↓` | 月历切月 / 切日 |
+- [上手与常见问题](docs/GETTING_STARTED.md)
+- [架构说明](docs/ARCHITECTURE.md)
+- [部署与运维](docs/DEPLOYMENT.md)
+- [验收记录](docs/ACCEPTANCE.md)
+- [规则文件说明](docs/rules.md)
+- [联机中继](server/relay/README.md)
+- [网页服务](server/web/README.md)
+- [变更日志](CHANGELOG.md)
 
-## 七、验收清单（22 条）
+## 许可
 
-逐条记录见 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)。当前状态：
-
-- ✅ 代码实现并通过自动化校验：类型检查、45 条单元测试、生产构建、三项设计红线；
-- ✅ 桌面链路实机走通：`npm run dev` 启动入道/解锁/首页，入道提交、课业打卡、每日结算与 `npm run dist:win` 打包均已实机执行；
-- ⬜ 剩余人工项：托盘菜单逐项点击、系统通知四类开关、迷你窗与主窗联动、安装包安装/卸载——按 `docs/ACCEPTANCE.md` 对应条目执行。
-
-## 八、常见问题
-
-- **数据在哪？** 设置 → 数据 → 打开数据目录；主文件为 `data/moyu.json`。
-- **忘记口令？** 口令无法找回；解锁页可输入「清空」清除本机数据并回到入道页。
-- **主文件坏了？** 启动会尝试读取 `moyu.json.bak`；仍不可读时可在 `backups/` 中取最近快照手工恢复。
-- **如何完全离线使用？** 应用不包含任何网络客户端依赖，CSP 禁止外部 `connect-src`，主进程会拦截外部 http/https/ws 请求。
+MIT
