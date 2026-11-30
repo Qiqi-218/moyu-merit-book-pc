@@ -28,6 +28,8 @@ const events = useEventsStore()
 const settingsStore = useSettingsStore()
 const online = useOnlineStore()
 
+const isWeb = document.documentElement.dataset.platform === 'web'
+
 const bare = computed(() => Boolean(route.meta.bare))
 const cleanups: Array<() => void> = []
 let fullscreen = false
@@ -198,7 +200,7 @@ onUnmounted(() => {
     <div v-if="app.error" class="error-banner" role="alert">
       <span>本地数据读取未完成：{{ app.error }}</span>
       <button type="button" class="error-banner__btn" @click="app.refresh()">重试</button>
-      <button type="button" class="error-banner__btn" @click="window.moyu.app.openDataDir()">打开数据目录</button>
+      <button v-if="!isWeb" type="button" class="error-banner__btn" @click="window.moyu.app.openDataDir()">打开数据目录</button>
     </div>
 
     <ToastStack />

@@ -10,6 +10,8 @@
     "dev": "electron-vite dev",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "build": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit && electron-vite build",
+    "build:web-server": "node scripts/build-web-server.mjs",
+    "build:web": "vite build --config vite.web.config.ts && node scripts/build-web-server.mjs",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
     "lint": "eslint .",

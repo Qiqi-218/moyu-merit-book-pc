@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import SealLogo from './SealLogo.vue'
 
 const maximized = ref(false)
+const isWeb = document.documentElement.dataset.platform === 'web'
 let off: (() => void) | null = null
 
 async function minimize(): Promise<void> {
@@ -19,6 +20,7 @@ async function close(): Promise<void> {
 }
 
 onMounted(() => {
+  if (isWeb) return
   off = window.moyu.on.windowState((state) => {
     maximized.value = state.maximized
   })
@@ -35,7 +37,7 @@ onUnmounted(() => {
       <SealLogo :size="20" />
       <span class="titlebar__name">摸鱼功德簿</span>
     </div>
-    <div class="titlebar__right no-drag">
+    <div v-if="!isWeb" class="titlebar__right no-drag">
       <button type="button" class="titlebar__btn" aria-label="最小化窗口" @click="minimize">
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
       </button>

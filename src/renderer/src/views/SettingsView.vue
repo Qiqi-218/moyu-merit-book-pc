@@ -24,6 +24,7 @@ const settingsStore = useSettingsStore()
 const ui = useUiStore()
 const online = useOnlineStore()
 const router = useRouter()
+const isWeb = document.documentElement.dataset.platform === 'web'
 
 const settings = computed(() => settingsStore.settings)
 const reminderTime = computed(() => String(settingsStore.settings?.reminderTime ?? '21:30'))
@@ -383,7 +384,7 @@ onMounted(() => {
 
         <SectionCard title="数据" subtitle="所有数据仅存本机">
           <div class="settings-actions">
-            <AppButton size="sm" variant="secondary" @click="openDataDir">打开数据目录</AppButton>
+            <AppButton v-if="!isWeb" size="sm" variant="secondary" @click="openDataDir">打开数据目录</AppButton>
             <AppButton size="sm" variant="secondary" @click="createBackup">立即备份</AppButton>
             <AppButton size="sm" variant="secondary" @click="restoreBackup">从备份恢复</AppButton>
             <AppButton size="sm" variant="secondary" @click="exportJson">导出 JSON</AppButton>
@@ -399,7 +400,7 @@ onMounted(() => {
             <Field label="默认规则版本">
               <TextInput :model-value="rulesVersion" disabled />
             </Field>
-            <Field label="规则文件">
+            <Field v-if="!isWeb" label="规则文件">
               <AppButton size="sm" variant="secondary" @click="openRules">打开规则文件</AppButton>
             </Field>
             <Field label="恢复默认">

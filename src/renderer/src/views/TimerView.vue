@@ -23,6 +23,7 @@ const timer = useTimerStore()
 const ambient = useAmbientSound()
 const today = useTodayStore()
 const ui = useUiStore()
+const isWeb = document.documentElement.dataset.platform === 'web'
 
 const mode = ref<TimerMode>('countdown')
 const purpose = ref<TimerPurpose>('focus')
@@ -233,7 +234,7 @@ onUnmounted(() => {
     <PageHeader title="番茄钟" subtitle="把注意力放回一件事上">
       <template #actions>
         <span class="timer__date">{{ today.businessDate ? formatDateCN(today.businessDate) : '' }}</span>
-        <AppButton variant="ghost" size="sm" @click="openMini">迷你计时器</AppButton>
+        <AppButton v-if="!isWeb" variant="ghost" size="sm" @click="openMini">迷你计时器</AppButton>
       </template>
     </PageHeader>
 
