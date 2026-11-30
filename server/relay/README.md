@@ -2,7 +2,7 @@
 
 好友联机用的轻量消息中继：单机 Node.js + WebSocket + SQLite，**不计算、不校验任何功德数值**，只做房间汇聚、状态转发与最小分享态存储。与桌面端「默认离线」定位配套，关闭联机时桌面端零网络。
 
-> 当前进度：服务端已可独立运行并通过端到端冒烟；桌面端联机 UI（设置第八组 + 修行房页）为下一阶段接入，接入后才能真正双端联机。
+> 当前进度：服务端已可独立运行并通过端到端冒烟；桌面端已接入（设置第八组 + 修行房页），可双端联机。
 
 ## 一、本地运行
 
@@ -29,6 +29,7 @@ npm run smoke        # 两客户端 注册→建房→加入→状态互见→�
 | `HOST` | 0.0.0.0 | 监听地址 |
 | `DB_PATH` | ./data/relay.db | SQLite 单文件路径 |
 | `TOKEN_SECRET` | dev-secret-change-me | **生产必须修改**，用于签发设备访问凭据 |
+| `TRUST_PROXY` | 0 | 反代后置 1，才信任 `X-Forwarded-For` 识别客户端真实 IP |
 | `MAX_ROOMS` / `MAX_MEMBERS` | 100 / 8 | 全服房间数 / 单房人数上限 |
 | `MAX_CONN_PER_IP` | 5 | 单 IP 连接上限 |
 | `MSG_PER_SEC` | 10 | 单连接消息频率上限 |
@@ -46,31 +47,11 @@ npm run smoke        # 两客户端 注册→建房→加入→状态互见→�
 - `peer-state` 仅接受：`deviceId / name / seal / titleM / titleF / status / deltaM / deltaF`；携带手记、行止、备注等账本字段会被服务端拒收。
 - 榜单单据仅来自客户端上报的今日双值增量，服务端原样排序转发，不做计分。
 
-## 四、部署到华为云 ECS（auto-deploy Skill）
+## 四、部署到华为云 ECS
 
-前置：华为云账号已实名、目标区域有 ECS/EIP/VPC/安全组配额、已配置 `HW_ACCESS_KEY`/`HW_SECRET_KEY`、本机有 Python 3.10+/Terraform 1.8+/Git/SSH。
+完整上线 runbook 见 [`deploy/DEPLOY.md`](deploy/DEPLOY.md)，涵盖服务器初始化、部署、systemd、Caddy 自动 HTTPS、验收、备份、回滚与计费提醒。
 
-在本仓库根目录对智能体输入（按需改应用名/区域/规格）：
-
-```text
-使用 auto-deploy skill，把当前项目部署到华为云 ECS。
-应用名 moyu-relay，区域 cn-north-4，小规格（2C4G）。
-本项目服务端位于 server/relay 目录，启动命令在 server/relay 内执行 npm install 后 node server.mjs，监听端口 8080，健康检查路径 /healthz。
-需要环境变量 TOKEN_SECRET（请安全注入，不要写进报告）与 DB_PATH=/opt/moyu-relay/data/relay.db。
-部署完成后执行健康检查并输出报告。
-```
-
-说明：
-
-- 安全组默认只放行 22（建议限源 /32）与 443；中继服务本身监听 8080，仅本机可达。
-- 对外 wss 由 Caddy/Nginx 反代 443 并终止 TLS（见 `deploy/Caddyfile`）；中国大陆 443 对外服务需已完成 ICP 备案的域名。
-- 若直接用 Node 提供 TLS，可设置 `TLS_CERT`/`TLS_KEY` 指向证书并把 `PORT` 设为 443（需相应权限）。
-
-清理（避免持续计费）：
-
-```text
-使用 auto-deploy skill 清理本次部署创建的华为云资源，按 .auto-deploy 目录中的 Terraform 状态 destroy，确认 ECS/EIP/安全组均已删除。
-```
+也可用 auto-deploy skill 自动化：在本仓库根目录让智能体把 `server/relay` 部署到华为云 ECS（应用名 moyu-relay、监听 8080、健康检查 `/healthz`、环境变量 `TOKEN_SECRET` 与 `DB_PATH=/opt/moyu-relay/data/relay.db`），部署后执行健康检查并输出报告。安全组默认只放行 22（建议限源）与 443，中继监听 8080 仅本机可达；对外 wss 由 Caddy/Nginx 反代 443 终止 TLS，中国大陆 443 对外服务需已完成 ICP 备案的域名。清理时让 auto-deploy skill 按 `.auto-deploy` 内 Terraform 状态 destroy，确认 ECS/EIP/安全组均已删除，避免持续计费。
 
 ## 五、systemd 常驻（已在 ECS 上）
 

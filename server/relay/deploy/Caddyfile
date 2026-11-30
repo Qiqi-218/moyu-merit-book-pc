@@ -2,5 +2,17 @@
 # Caddy 会自动申请并续期 HTTPS 证书，把 443 的 wss/HTTP 反向代理到本机中继服务。
 your-domain.example.com {
     encode gzip
+
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+
+    request_body {
+        max_size 64KB
+    }
+
+    # Caddy 自动处理 WebSocket 升级，无需额外配置。
     reverse_proxy 127.0.0.1:8080
 }

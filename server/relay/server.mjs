@@ -695,8 +695,10 @@ const server = config.tlsCert && config.tlsKey
 const wss = new WebSocketServer({ server, path: config.wsPath, maxPayload: config.limits.maxMessageBytes })
 
 wss.on('connection', (ws, req) => {
-    const forwarded = req.headers['x-forwarded-for']
-    const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') || req.socket.remoteAddress || 'unknown'
+    const forwarded = config.trustProxy && typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0].trim()
+        : ''
+    const ip = forwarded || req.socket.remoteAddress || 'unknown'
     if ((ipConnections.get(ip) ?? 0) >= config.limits.maxConnPerIp) {
         sendErr(ws, 'TOO_MANY_CONNECTIONS', '连接数过多，请稍后再试')
         ws.close()
@@ -759,6 +761,15 @@ function shutdown(signal) {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'))
 process.on('SIGINT', () => shutdown('SIGINT'))
+
+if (process.env.NODE_ENV === 'production' && (!config.tokenSecret || config.tokenSecret === 'dev-secret-change-me')) {
+    console.error('生产环境必须设置 TOKEN_SECRET')
+    process.exit(1)
+}
+
+if (process.env.NODE_ENV === 'production' && !config.trustProxy) {
+    log({ level: 'warn', event: 'trust_proxy_disabled', message: '若经 Caddy/Nginx 反代，应设置 TRUST_PROXY=1 以正确识别客户端 IP' })
+}
 
 server.listen(config.port, config.host, () => {
     log({ event: 'listen', host: config.host, port: config.port, tls: Boolean(config.tlsCert && config.tlsKey), wsPath: config.wsPath })
