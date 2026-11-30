@@ -20,6 +20,10 @@ import type {
     OnlineFriendRemoveInput,
     OnlineFriendInviteInput,
     OnlineFriendInvite,
+    OnlineFriendRequest,
+    OnlineFriendRequestList,
+    OnlineFriendActionInput,
+    OnlineFriendRequestEvent,
     OnlineChatMessage,
     OnlineAnnounce,
 
@@ -74,6 +78,37 @@ export function sanitizeCard(raw: Record<string, unknown>): OnlineShareCard | nu
     }
 }
 
+// 好友列表项：在成员白名单基础上补充 online 与 friendCode（不合法时置 false / ''）
+export function sanitizeFriend(raw: Record<string, unknown>): OnlineFriend | null {
+    if (typeof raw.deviceId !== 'string' || raw.deviceId.length < 1 || raw.deviceId.length > 128) return null
+    const status = typeof raw.status === 'string' && MEMBER_STATUS.includes(raw.status) ? (raw.status as OnlineFriend['status']) : 'offline'
+    return {
+        deviceId: raw.deviceId,
+        name: typeof raw.name === 'string' ? raw.name.slice(0, 64) : '修行者',
+        seal: typeof raw.seal === 'string' ? raw.seal.slice(0, 32) : null,
+        titleM: typeof raw.titleM === 'string' ? raw.titleM.slice(0, 32) : null,
+        titleF: typeof raw.titleF === 'string' ? raw.titleF.slice(0, 32) : null,
+        status,
+        online: typeof raw.online === 'boolean' ? raw.online : false,
+        friendCode: typeof raw.friendCode === 'string' ? raw.friendCode.slice(0, 32) : ''
+    }
+}
+
+// 好友申请项白名单解析（字段与中继 friend-request-list 一致）
+export function sanitizeFriendRequest(raw: Record<string, unknown>): OnlineFriendRequest | null {
+    if (typeof raw.fromDeviceId !== 'string' || raw.fromDeviceId.length < 1 || raw.fromDeviceId.length > 128) return null
+    return {
+        fromDeviceId: raw.fromDeviceId,
+        name: typeof raw.name === 'string' ? raw.name.slice(0, 64) : '修行者',
+        seal: typeof raw.seal === 'string' ? raw.seal.slice(0, 32) : null,
+        titleM: typeof raw.titleM === 'string' ? raw.titleM.slice(0, 32) : null,
+        titleF: typeof raw.titleF === 'string' ? raw.titleF.slice(0, 32) : null,
+        friendCode: typeof raw.friendCode === 'string' ? raw.friendCode.slice(0, 32) : '',
+        createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
+        updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+    }
+}
+
 interface OnlineCache {
     state: OnlineStatus['state']
     serverUrl: string
@@ -83,9 +118,11 @@ interface OnlineCache {
     isHost: boolean
     error: string
     members: OnlineMember[]
+    rosterIds: string[]
     board: OnlineBoardRow[]
     cards: OnlineShareCard[]
     friends: OnlineFriend[]
+    friendRequests: OnlineFriendRequest[]
     friendInvite: OnlineFriendInvite | null
     chatMessages: OnlineChatMessage[]
     announce: OnlineAnnounce | null
@@ -98,570 +135,795 @@ interface OnlineCache {
     report: OnlineRoomReport | null
 }
 
-const cache: OnlineCache = {
-    state: 'offline',
-    serverUrl: '',
-    friendCode: '',
-    deviceId: '',
-    roomCode: null,
-    isHost: false,
-    error: '',
-    members: [],
-    board: [],
-    cards: [],
-    friends: [],
-    friendInvite: null,
-    chatMessages: [],
-    announce: null,
-    hostDeviceId: null,
-    focus: null,
-    team: null,
-    cheers: [],
-    verdicts: [],
-    consensus: null,
-    report: null
-}
-
-let client: OnlineClient | null = null
-
-function statusOf(): OnlineStatus {
+function createEmptyCache(): OnlineCache {
     return {
-        state: cache.state,
-        serverUrl: cache.serverUrl,
-        friendCode: cache.friendCode,
-        deviceId: cache.deviceId,
-        roomCode: cache.roomCode,
-        isHost: cache.isHost,
-        error: cache.error
+        state: 'offline',
+        serverUrl: '',
+        friendCode: '',
+        deviceId: '',
+        roomCode: null,
+        isHost: false,
+        error: '',
+        members: [],
+        rosterIds: [],
+        board: [],
+        cards: [],
+        friends: [],
+        friendRequests: [],
+        friendInvite: null,
+        chatMessages: [],
+        announce: null,
+        hostDeviceId: null,
+        focus: null,
+        team: null,
+        cheers: [],
+        verdicts: [],
+        consensus: null,
+        report: null
     }
 }
 
-function snapshotOf(): OnlineSnapshot {
-    return { status: statusOf(), members: [...cache.members], board: [...cache.board], cards: [...cache.cards] }
-}
+// 每个用户（Web 下即每个 ServiceContext/账号）独立的联机会话，互不共享身份与房间
+class OnlineSession {
+    private readonly cache: OnlineCache = createEmptyCache()
+    private client: OnlineClient | null = null
 
-function emitStatus(ctx: ServiceContext): void {
-    ctx.send(EVENT_CHANNELS.onlineStatus, statusOf())
-}
+    constructor(private readonly ctx: ServiceContext) { }
 
-function emitSnapshot(ctx: ServiceContext): void {
-    ctx.send(EVENT_CHANNELS.onlineSnapshot, snapshotOf())
-}
-
-function syncIdentity(ctx: ServiceContext): { deviceId: string; friendCode: string } {
-    const settings = ctx.doc.settings
-    let deviceId = settings.onlineDeviceId ?? ''
-    let friendCode = settings.onlineFriendCode ?? ''
-    let changed = false
-    if (!deviceId) {
-        deviceId = randomUUID()
-        changed = true
+    private statusOf(): OnlineStatus {
+        return {
+            state: this.cache.state,
+            serverUrl: this.cache.serverUrl,
+            friendCode: this.cache.friendCode,
+            deviceId: this.cache.deviceId,
+            roomCode: this.cache.roomCode,
+            isHost: this.cache.isHost,
+            error: this.cache.error
+        }
     }
-    if (!friendCode) {
-        friendCode = randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
-        changed = true
+
+    private snapshotOf(): OnlineSnapshot {
+        return { status: this.statusOf(), members: [...this.cache.members], board: [...this.cache.board], cards: [...this.cache.cards] }
     }
-    cache.deviceId = deviceId
-    cache.friendCode = friendCode
-    if (changed) {
-        void ctx.commit((draft) => {
-            draft.settings.onlineDeviceId = deviceId
-            draft.settings.onlineFriendCode = friendCode
-        })
+
+    private emitStatus(): void {
+        this.ctx.send(EVENT_CHANNELS.onlineStatus, this.statusOf())
     }
-    return { deviceId, friendCode }
-}
 
-function selfProfile(ctx: ServiceContext): { name: string; seal: string | null } {
-    const profile = ctx.doc.profile
-    return { name: profile?.nickname ?? '修行者', seal: profile ? `seed-${profile.avatarSeed}` : null }
-}
+    private emitSnapshot(): void {
+        this.ctx.send(EVENT_CHANNELS.onlineSnapshot, this.snapshotOf())
+    }
 
-function selfTitles(ctx: ServiceContext): { titleM: string; titleF: string } {
-    const titles = ctx.titles()
-    return { titleM: titles.mindfulness.name, titleF: titles.freedom.name }
-}
-
-function rebuildMembers(): void {
-    cache.members = cache.board.map((row) => ({ ...row }))
-}
-
-function sortBoard(): void {
-    cache.board.sort((a, b) => b.deltaM - a.deltaM || b.deltaF - a.deltaF || a.name.localeCompare(b.name))
-}
-
-function autoRegister(ctx: ServiceContext): void {
-    if (!client) return
-    const { deviceId, friendCode } = syncIdentity(ctx)
-    const { name, seal } = selfProfile(ctx)
-    const payload: Record<string, unknown> = { deviceId, name, friendCode }
-    if (seal) payload.seal = seal
-    client.send('hello', payload)
-}
-
-function handleMessage(ctx: ServiceContext, type: string, payload: Record<string, unknown>): void {
-    switch (type) {
-        case 'welcome':
-            cache.state = 'connected'
-            cache.error = ''
-            emitStatus(ctx)
-            autoRegister(ctx)
-            break
-        case 'roster': {
-            const members = Array.isArray(payload.members) ? payload.members : []
-            const ids = members
-                .map((item) => (item && typeof item === 'object' ? (item as { deviceId?: unknown }).deviceId : null))
-                .filter((id): id is string => typeof id === 'string')
-            if (typeof payload.roomCode === 'string') cache.roomCode = payload.roomCode
-            if (ids.length === 0) {
-                cache.board = []
-            } else {
-                cache.board = cache.board.filter((row) => ids.includes(row.deviceId))
-            }
-            rebuildMembers()
-            emitStatus(ctx)
-            emitSnapshot(ctx)
-            break
+    private syncIdentity(): { deviceId: string; friendCode: string } {
+        const settings = this.ctx.doc.settings
+        let deviceId = settings.onlineDeviceId ?? ''
+        let friendCode = settings.onlineFriendCode ?? ''
+        let changed = false
+        if (!deviceId) {
+            deviceId = randomUUID()
+            changed = true
         }
-        case 'board': {
-            const rows = Array.isArray(payload.rows) ? payload.rows : []
-            const sanitized = rows
-                .map((row) => (row && typeof row === 'object' ? sanitizeMember(row as Record<string, unknown>) : null))
-                .filter((row): row is OnlineMember => row !== null)
-            cache.board = sanitized
-            sortBoard()
-            rebuildMembers()
-            emitSnapshot(ctx)
-            break
+        if (!friendCode) {
+            friendCode = randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+            changed = true
         }
-        case 'peer-state': {
-            const row = sanitizeMember(payload)
-            if (row) {
-                const existing = cache.board.find((item) => item.deviceId === row.deviceId)
-                if (existing) Object.assign(existing, row)
-                else cache.board.push(row)
-                sortBoard()
-                rebuildMembers()
-                ctx.send(EVENT_CHANNELS.onlinePeerState, row)
-                emitSnapshot(ctx)
-            }
-            break
-        }
-        case 'share-card': {
-            const card = sanitizeCard(payload)
-            if (card) {
-                cache.cards = [card, ...cache.cards.filter((item) => item.deviceId !== card.deviceId)].slice(0, 20)
-                ctx.send(EVENT_CHANNELS.onlineShare, card)
-                emitSnapshot(ctx)
-            }
-            break
-        }
-        case 'room-dissolved':
-            cache.roomCode = null
-            cache.isHost = false
-            cache.members = []
-            cache.board = []
-            cache.cards = []
-            ctx.send(EVENT_CHANNELS.onlineDissolved, payload)
-            emitStatus(ctx)
-            emitSnapshot(ctx)
-            break
-        case 'friend-list': {
-            const list = Array.isArray(payload.friends) ? payload.friends : []
-            cache.friends = list
-                .map((item) => (item && typeof item === 'object' ? sanitizeMember(item as Record<string, unknown>) : null))
-                .filter((item): item is OnlineMember => item !== null)
-            ctx.send(EVENT_CHANNELS.onlineFriends, { friends: cache.friends })
-            break
-        }
-        case 'friend-invite':
-            cache.friendInvite = {
-                fromDeviceId: String(payload.fromDeviceId ?? ''),
-                fromName: String(payload.fromName ?? '道友'),
-                roomCode: String(payload.roomCode ?? '')
-            }
-            ctx.send(EVENT_CHANNELS.onlineFriendInvite, cache.friendInvite)
-            break
-        case 'chat': {
-            if (typeof payload.text === 'string') {
-                const message: OnlineChatMessage = {
-                    deviceId: String(payload.deviceId ?? ''),
-                    name: String(payload.name ?? '道友'),
-                    text: payload.text.slice(0, 500),
-                    at: Number(payload.at ?? Date.now())
-                }
-                cache.chatMessages = [...cache.chatMessages, message].slice(-100)
-                ctx.send(EVENT_CHANNELS.onlineChat, message)
-            }
-            break
-        }
-        case 'announce':
-            cache.announce = { text: String(payload.text ?? '').slice(0, 200), fromName: String(payload.fromName ?? '房主') }
-            ctx.send(EVENT_CHANNELS.onlineAnnounce, cache.announce)
-            break
-        case 'kicked':
-            resetRoomState()
-            ctx.send(EVENT_CHANNELS.onlineKicked, { roomCode: String(payload.roomCode ?? '') })
-            emitStatus(ctx)
-            emitSnapshot(ctx)
-            break
-        case 'host-changed':
-            cache.hostDeviceId = String(payload.hostDeviceId ?? '')
-            ctx.send(EVENT_CHANNELS.onlineHostChanged, { hostDeviceId: cache.hostDeviceId })
-            break
-        case 'focus-state':
-            cache.focus = {
-                active: Boolean(payload.active),
-                startedAt: Number(payload.startedAt ?? 0),
-                plannedSeconds: Number(payload.plannedSeconds ?? 0),
-                byName: String(payload.byName ?? '')
-            }
-            ctx.send(EVENT_CHANNELS.onlineFocusState, cache.focus)
-            break
-        case 'team-progress':
-            cache.team = { totalMinutes: Number(payload.totalMinutes ?? 0), targetMinutes: Number(payload.targetMinutes ?? 0) }
-            ctx.send(EVENT_CHANNELS.onlineTeamProgress, cache.team)
-            break
-        case 'cheer':
-            ctx.send(EVENT_CHANNELS.onlineCheer, {
-                fromDeviceId: String(payload.fromDeviceId ?? ''),
-                fromName: String(payload.fromName ?? '道友'),
-                toDeviceId: String(payload.toDeviceId ?? ''),
-                kind: payload.kind === 'flower' ? 'flower' : 'like',
-                combo: Number(payload.combo ?? 0)
+        this.cache.deviceId = deviceId
+        this.cache.friendCode = friendCode
+        if (changed) {
+            void this.ctx.commit((draft) => {
+                draft.settings.onlineDeviceId = deviceId
+                draft.settings.onlineFriendCode = friendCode
             })
-            break
-        case 'cheer-board': {
-            const rows = Array.isArray(payload.rows) ? payload.rows : []
-            cache.cheers = rows.map((item) => {
-                const row = item as Record<string, unknown>
-                return {
-                    deviceId: String(row.deviceId ?? ''),
-                    name: String(row.name ?? '修行者'),
-                    likes: Number(row.likes ?? 0),
-                    flowers: Number(row.flowers ?? 0),
-                    combo: Number(row.combo ?? 0)
-                }
-            })
-            ctx.send(EVENT_CHANNELS.onlineCheerBoard, { rows: cache.cheers })
-            break
         }
-        case 'verdict-board': {
-            const cards = Array.isArray(payload.cards) ? payload.cards : []
-            cache.verdicts = cards.map((item) => {
-                const row = item as Record<string, unknown>
-                return {
-                    cardId: String(row.cardId ?? ''),
-                    deviceId: String(row.deviceId ?? ''),
-                    name: String(row.name ?? '修行者'),
-                    titleM: typeof row.titleM === 'string' ? row.titleM : null,
-                    titleF: typeof row.titleF === 'string' ? row.titleF : null,
-                    verdictText: String(row.verdictText ?? ''),
-                    createdAt: Number(row.createdAt ?? 0),
-                    likes: Number(row.likes ?? 0)
-                }
-            })
-            ctx.send(EVENT_CHANNELS.onlineVerdictBoard, { cards: cache.verdicts })
-            break
+        return { deviceId, friendCode }
+    }
+
+    private selfProfile(): { name: string; seal: string | null } {
+        const profile = this.ctx.doc.profile
+        return { name: profile?.nickname ?? '修行者', seal: profile ? `seed-${profile.avatarSeed}` : null }
+    }
+
+    private selfTitles(): { titleM: string; titleF: string } {
+        const titles = this.ctx.titles()
+        return { titleM: titles.mindfulness.name, titleF: titles.freedom.name }
+    }
+
+    private rebuildMembers(): void {
+        const byId = new Map(this.cache.board.map((row) => [row.deviceId, row]))
+
+        const ordered: OnlineMember[] = []
+        const seen = new Set<string>()
+        // 以中继 roster 为准同步成员，避免「仅依赖 peer-state」导致人数为 0
+        for (const id of this.cache.rosterIds) {
+            if (seen.has(id)) continue
+            seen.add(id)
+            const row = byId.get(id)
+            ordered.push(row ? { ...row } : this.placeholderMember(id))
         }
-        case 'verdict-consensus':
-            cache.consensus = { cardId: String(payload.cardId ?? ''), verdictText: String(payload.verdictText ?? ''), byName: String(payload.byName ?? '房主') }
-            ctx.send(EVENT_CHANNELS.onlineVerdictConsensus, cache.consensus)
-            break
-        case 'room-report': {
-            const membersRaw = Array.isArray(payload.members) ? payload.members : []
-            const cheerTop = payload.cheerTop && typeof payload.cheerTop === 'object' ? (payload.cheerTop as Record<string, unknown>) : null
-            cache.report = {
-                members: membersRaw.map((item) => {
+        // 尚未收到 roster 时，先用已有的 peer-state 兜底
+        for (const row of this.cache.board) {
+            if (seen.has(row.deviceId)) continue
+            seen.add(row.deviceId)
+            ordered.push({ ...row })
+        }
+        // 自己在房间内时始终补进展示列表（本地档案，不向中继上报）
+        if (this.cache.roomCode && this.cache.deviceId && !seen.has(this.cache.deviceId)) {
+            ordered.unshift(this.placeholderMember(this.cache.deviceId))
+        }
+        this.cache.members = ordered
+    }
+
+    private placeholderMember(deviceId: string): OnlineMember {
+        if (deviceId === this.cache.deviceId) {
+            const { name, seal } = this.selfProfile()
+            const { titleM, titleF } = this.selfTitles()
+            return { deviceId, name, seal, titleM, titleF, status: 'online', deltaM: 0, deltaF: 0 }
+        }
+        return { deviceId, name: '修行者', seal: null, titleM: null, titleF: null, status: 'online', deltaM: 0, deltaF: 0 }
+    }
+
+    private sortBoard(): void {
+        this.cache.board.sort((a, b) => b.deltaM - a.deltaM || b.deltaF - a.deltaF || a.name.localeCompare(b.name))
+    }
+
+    private autoRegister(): void {
+        if (!this.client) return
+        const { deviceId, friendCode } = this.syncIdentity()
+        const { name, seal } = this.selfProfile()
+        const payload: Record<string, unknown> = { deviceId, name, friendCode }
+        if (seal) payload.seal = seal
+        this.client.send('hello', payload)
+    }
+
+    private handleMessage(type: string, payload: Record<string, unknown>): void {
+        switch (type) {
+            case 'welcome':
+                this.cache.state = 'connected'
+                this.cache.error = ''
+                this.emitStatus()
+                this.autoRegister()
+                break
+            case 'roster': {
+                const members = Array.isArray(payload.members) ? payload.members : []
+                const ids = members
+                    .map((item) => (item && typeof item === 'object' ? (item as { deviceId?: unknown }).deviceId : null))
+                    .filter((id): id is string => typeof id === 'string')
+                if (typeof payload.roomCode === 'string') this.cache.roomCode = payload.roomCode
+                this.cache.rosterIds = ids
+                if (ids.length === 0) {
+                    this.cache.board = []
+                } else {
+                    this.cache.board = this.cache.board.filter((row) => ids.includes(row.deviceId))
+                }
+                this.rebuildMembers()
+                this.emitStatus()
+                this.emitSnapshot()
+                break
+            }
+            case 'board': {
+                const rows = Array.isArray(payload.rows) ? payload.rows : []
+                const sanitized = rows
+                    .map((row) => (row && typeof row === 'object' ? sanitizeMember(row as Record<string, unknown>) : null))
+                    .filter((row): row is OnlineMember => row !== null)
+                this.cache.board = sanitized
+                this.sortBoard()
+                this.rebuildMembers()
+                this.emitSnapshot()
+                break
+            }
+            case 'peer-state': {
+                const row = sanitizeMember(payload)
+                if (row) {
+                    const existing = this.cache.board.find((item) => item.deviceId === row.deviceId)
+                    if (existing) Object.assign(existing, row)
+                    else this.cache.board.push(row)
+                    this.sortBoard()
+                    this.rebuildMembers()
+                    this.ctx.send(EVENT_CHANNELS.onlinePeerState, row)
+                    this.emitSnapshot()
+                }
+                break
+            }
+            case 'share-card': {
+                const card = sanitizeCard(payload)
+                if (card) {
+                    this.cache.cards = [card, ...this.cache.cards.filter((item) => item.deviceId !== card.deviceId)].slice(0, 20)
+                    this.ctx.send(EVENT_CHANNELS.onlineShare, card)
+                    this.emitSnapshot()
+                }
+                break
+            }
+            case 'room-dissolved':
+                this.cache.roomCode = null
+                this.cache.isHost = false
+                this.cache.members = []
+                this.cache.rosterIds = []
+                this.cache.board = []
+                this.cache.cards = []
+                this.ctx.send(EVENT_CHANNELS.onlineDissolved, payload)
+                this.emitStatus()
+                this.emitSnapshot()
+                break
+            case 'friend-list': {
+                const list = Array.isArray(payload.friends) ? payload.friends : []
+                this.cache.friends = list
+                    .map((item) => (item && typeof item === 'object' ? sanitizeFriend(item as Record<string, unknown>) : null))
+                    .filter((item): item is OnlineFriend => item !== null)
+                this.ctx.send(EVENT_CHANNELS.onlineFriends, { friends: this.cache.friends })
+                break
+            }
+            case 'friend-request-list': {
+                const list = Array.isArray(payload.requests) ? payload.requests : []
+                this.cache.friendRequests = list
+                    .map((item) => (item && typeof item === 'object' ? sanitizeFriendRequest(item as Record<string, unknown>) : null))
+                    .filter((item): item is OnlineFriendRequest => item !== null)
+                this.ctx.send(EVENT_CHANNELS.onlineFriendRequestsChanged, { requests: this.cache.friendRequests })
+                break
+            }
+            case 'friend-request': {
+                const request: OnlineFriendRequestEvent = {
+                    fromDeviceId: String(payload.fromDeviceId ?? ''),
+                    fromName: typeof payload.fromName === 'string' ? payload.fromName.slice(0, 64) : '道友',
+                    fromSeal: typeof payload.fromSeal === 'string' ? payload.fromSeal.slice(0, 32) : null,
+                    fromFriendCode: typeof payload.fromFriendCode === 'string' ? payload.fromFriendCode.slice(0, 32) : '',
+                    fromTitleM: typeof payload.fromTitleM === 'string' ? payload.fromTitleM.slice(0, 32) : null,
+                    fromTitleF: typeof payload.fromTitleF === 'string' ? payload.fromTitleF.slice(0, 32) : null
+                }
+                if (request.fromDeviceId) this.ctx.send(EVENT_CHANNELS.onlineFriendRequest, request)
+                break
+            }
+            case 'friend-invite':
+                this.cache.friendInvite = {
+                    fromDeviceId: String(payload.fromDeviceId ?? ''),
+                    fromName: String(payload.fromName ?? '道友'),
+                    roomCode: String(payload.roomCode ?? '')
+                }
+                this.ctx.send(EVENT_CHANNELS.onlineFriendInvite, this.cache.friendInvite)
+                break
+            case 'chat': {
+                if (typeof payload.text === 'string') {
+                    const message: OnlineChatMessage = {
+                        deviceId: String(payload.deviceId ?? ''),
+                        name: String(payload.name ?? '道友'),
+                        text: payload.text.slice(0, 500),
+                        at: Number(payload.at ?? Date.now())
+                    }
+                    this.cache.chatMessages = [...this.cache.chatMessages, message].slice(-100)
+                    this.ctx.send(EVENT_CHANNELS.onlineChat, message)
+                }
+                break
+            }
+            case 'announce':
+                this.cache.announce = { text: String(payload.text ?? '').slice(0, 200), fromName: String(payload.fromName ?? '房主') }
+                this.ctx.send(EVENT_CHANNELS.onlineAnnounce, this.cache.announce)
+                break
+            case 'kicked':
+                this.resetRoomState()
+                this.ctx.send(EVENT_CHANNELS.onlineKicked, { roomCode: String(payload.roomCode ?? '') })
+                this.emitStatus()
+                this.emitSnapshot()
+                break
+            case 'host-changed':
+                this.cache.hostDeviceId = String(payload.hostDeviceId ?? '')
+                this.ctx.send(EVENT_CHANNELS.onlineHostChanged, { hostDeviceId: this.cache.hostDeviceId })
+                break
+            case 'focus-state':
+                this.cache.focus = {
+                    active: Boolean(payload.active),
+                    startedAt: Number(payload.startedAt ?? 0),
+                    plannedSeconds: Number(payload.plannedSeconds ?? 0),
+                    byName: String(payload.byName ?? '')
+                }
+                this.ctx.send(EVENT_CHANNELS.onlineFocusState, this.cache.focus)
+                break
+            case 'team-progress':
+                this.cache.team = { totalMinutes: Number(payload.totalMinutes ?? 0), targetMinutes: Number(payload.targetMinutes ?? 0) }
+                this.ctx.send(EVENT_CHANNELS.onlineTeamProgress, this.cache.team)
+                break
+            case 'cheer':
+                this.ctx.send(EVENT_CHANNELS.onlineCheer, {
+                    fromDeviceId: String(payload.fromDeviceId ?? ''),
+                    fromName: String(payload.fromName ?? '道友'),
+                    toDeviceId: String(payload.toDeviceId ?? ''),
+                    kind: payload.kind === 'flower' ? 'flower' : 'like',
+                    combo: Number(payload.combo ?? 0)
+                })
+                break
+            case 'cheer-board': {
+                const rows = Array.isArray(payload.rows) ? payload.rows : []
+                this.cache.cheers = rows.map((item) => {
                     const row = item as Record<string, unknown>
                     return {
                         deviceId: String(row.deviceId ?? ''),
                         name: String(row.name ?? '修行者'),
+                        likes: Number(row.likes ?? 0),
+                        flowers: Number(row.flowers ?? 0),
+                        combo: Number(row.combo ?? 0)
+                    }
+                })
+                this.ctx.send(EVENT_CHANNELS.onlineCheerBoard, { rows: this.cache.cheers })
+                break
+            }
+            case 'verdict-board': {
+                const cards = Array.isArray(payload.cards) ? payload.cards : []
+                this.cache.verdicts = cards.map((item) => {
+                    const row = item as Record<string, unknown>
+                    return {
+                        cardId: String(row.cardId ?? ''),
+                        deviceId: String(row.deviceId ?? ''),
+                        name: String(row.name ?? '修行者'),
                         titleM: typeof row.titleM === 'string' ? row.titleM : null,
                         titleF: typeof row.titleF === 'string' ? row.titleF : null,
-                        deltaM: Number(row.deltaM ?? 0),
-                        deltaF: Number(row.deltaF ?? 0),
-                        status: String(row.status ?? 'online')
+                        verdictText: String(row.verdictText ?? ''),
+                        createdAt: Number(row.createdAt ?? 0),
+                        likes: Number(row.likes ?? 0)
                     }
-                }),
-                totalM: Number(payload.totalM ?? 0),
-                totalF: Number(payload.totalF ?? 0),
-                teamMinutes: Number(payload.teamMinutes ?? 0),
-                teamTarget: Number(payload.teamTarget ?? 0),
-                cheerTop: cheerTop ? { name: String(cheerTop.name ?? ''), total: Number(cheerTop.total ?? 0) } : null,
-                verdictCount: Number(payload.verdictCount ?? 0)
+                })
+                this.ctx.send(EVENT_CHANNELS.onlineVerdictBoard, { cards: this.cache.verdicts })
+                break
             }
-            ctx.send(EVENT_CHANNELS.onlineRoomReport, cache.report)
-            break
+            case 'verdict-consensus':
+                this.cache.consensus = { cardId: String(payload.cardId ?? ''), verdictText: String(payload.verdictText ?? ''), byName: String(payload.byName ?? '房主') }
+                this.ctx.send(EVENT_CHANNELS.onlineVerdictConsensus, this.cache.consensus)
+                break
+            case 'room-report': {
+                const membersRaw = Array.isArray(payload.members) ? payload.members : []
+                const cheerTop = payload.cheerTop && typeof payload.cheerTop === 'object' ? (payload.cheerTop as Record<string, unknown>) : null
+                this.cache.report = {
+                    members: membersRaw.map((item) => {
+                        const row = item as Record<string, unknown>
+                        return {
+                            deviceId: String(row.deviceId ?? ''),
+                            name: String(row.name ?? '修行者'),
+                            titleM: typeof row.titleM === 'string' ? row.titleM : null,
+                            titleF: typeof row.titleF === 'string' ? row.titleF : null,
+                            deltaM: Number(row.deltaM ?? 0),
+                            deltaF: Number(row.deltaF ?? 0),
+                            status: String(row.status ?? 'online')
+                        }
+                    }),
+                    totalM: Number(payload.totalM ?? 0),
+                    totalF: Number(payload.totalF ?? 0),
+                    teamMinutes: Number(payload.teamMinutes ?? 0),
+                    teamTarget: Number(payload.teamTarget ?? 0),
+                    cheerTop: cheerTop ? { name: String(cheerTop.name ?? ''), total: Number(cheerTop.total ?? 0) } : null,
+                    verdictCount: Number(payload.verdictCount ?? 0)
+                }
+                this.ctx.send(EVENT_CHANNELS.onlineRoomReport, this.cache.report)
+                break
+            }
+            case 'error':
+                this.cache.error = String(payload.message ?? payload.code ?? '联机错误')
+                this.ctx.send(EVENT_CHANNELS.onlineError, { code: String(payload.code ?? ''), message: this.cache.error })
+                this.emitStatus()
+                break
+            default:
+                break
         }
-        case 'error':
-            cache.error = String(payload.message ?? payload.code ?? '联机错误')
-            ctx.send(EVENT_CHANNELS.onlineError, { code: String(payload.code ?? ''), message: cache.error })
-            emitStatus(ctx)
-            break
-        default:
-            break
+    }
+
+    private resetRoomState(): void {
+        this.cache.roomCode = null
+        this.cache.isHost = false
+        this.cache.members = []
+        this.cache.rosterIds = []
+        this.cache.board = []
+        this.cache.cards = []
+        this.cache.chatMessages = []
+        this.cache.announce = null
+        this.cache.hostDeviceId = null
+        this.cache.focus = null
+        this.cache.team = null
+        this.cache.cheers = []
+        this.cache.verdicts = []
+        this.cache.consensus = null
+        this.cache.report = null
+    }
+
+    getStatus(): Result<OnlineStatus> {
+        if (!this.cache.serverUrl) this.cache.serverUrl = this.ctx.doc.settings.onlineServerUrl ?? ''
+        if (!this.cache.deviceId) this.syncIdentity()
+        return ok(this.statusOf())
+    }
+
+    getSnapshot(): Result<OnlineSnapshot> {
+        this.getStatus()
+        return ok(this.snapshotOf())
+    }
+
+    connectOnline(input: OnlineConnectInput): Result<OnlineStatus> {
+        const serverUrl = (input.serverUrl ?? '').trim()
+        if (!serverUrl) return fail('E_VALIDATION', '服务器地址不能为空')
+        this.syncIdentity()
+        this.cache.serverUrl = serverUrl
+        this.cache.state = 'connecting'
+        this.cache.error = ''
+        void this.ctx.commit((draft) => {
+            draft.settings.onlineEnabled = true
+            draft.settings.onlineServerUrl = serverUrl
+        })
+        if (this.client) this.client.disconnect()
+        this.client = new OnlineClient({
+            onState: (state, detail) => {
+                this.cache.state = state
+                if (detail) this.cache.error = detail
+                if (state === 'offline' && !detail) this.cache.error = ''
+                this.emitStatus()
+                if (state === 'connected') this.autoRegister()
+            },
+            onMessage: (type, payload) => this.handleMessage(type, payload)
+        })
+        this.client.connect(serverUrl)
+        this.emitStatus()
+        return ok(this.statusOf())
+    }
+
+    disconnectOnline(): Result<OnlineStatus> {
+        if (this.client) {
+            if (this.cache.roomCode && this.client.isOpen()) this.client.send('room-leave', {})
+            this.client.disconnect()
+        }
+        this.client = null
+        this.cache.state = 'offline'
+        this.resetRoomState()
+        this.cache.friendRequests = []
+        this.cache.error = ''
+        void this.ctx.commit((draft) => {
+            draft.settings.onlineEnabled = false
+        })
+        this.emitStatus()
+        this.emitSnapshot()
+        return ok(this.statusOf())
+    }
+
+    registerOnline(input: OnlineRegisterInput): Result<OnlineStatus> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const { deviceId } = this.syncIdentity()
+        if (input.friendCode) this.cache.friendCode = input.friendCode
+        if (input.friendCode) {
+            void this.ctx.commit((draft) => {
+                draft.settings.onlineFriendCode = input.friendCode
+            })
+        }
+        const payload: Record<string, unknown> = { deviceId, name: input.name, friendCode: input.friendCode }
+        if (input.seal) payload.seal = input.seal
+        this.client.send('hello', payload)
+        return ok(this.statusOf())
+    }
+
+    roomCreate(input: OnlineRoomCreateInput): Result<OnlineStatus> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const payload: Record<string, unknown> = {}
+        if (input.passphrase) payload.passphrase = input.passphrase
+        this.client.send('room-create', payload)
+        this.cache.isHost = true
+        return ok(this.statusOf())
+    }
+
+    roomJoin(input: OnlineRoomJoinInput): Result<OnlineStatus> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const roomCode = (input.roomCode ?? '').trim().toUpperCase()
+        if (!roomCode) return fail('E_VALIDATION', '房间码不能为空')
+        const payload: Record<string, unknown> = { roomCode }
+        if (input.passphrase) payload.passphrase = input.passphrase
+        this.client.send('room-join', payload)
+        this.cache.isHost = false
+        return ok(this.statusOf())
+    }
+
+    roomLeave(): Result<OnlineStatus> {
+        if (this.client) this.client.send('room-leave', {})
+        this.resetRoomState()
+        this.emitStatus()
+        this.emitSnapshot()
+        return ok(this.statusOf())
+    }
+
+    roomDissolve(): Result<OnlineStatus> {
+        if (this.client) this.client.send('room-leave', { dissolve: true })
+        this.resetRoomState()
+        this.emitStatus()
+        this.emitSnapshot()
+        return ok(this.statusOf())
+    }
+
+    sendState(input: OnlineStateInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const { deviceId } = this.syncIdentity()
+        const { name, seal } = this.selfProfile()
+        const { titleM, titleF } = this.selfTitles()
+        const net = this.ctx.dayNet(this.ctx.today())
+        const payload: Record<string, unknown> = {
+            deviceId,
+            name,
+            titleM: input.titleM ?? titleM,
+            titleF: input.titleF ?? titleF,
+            status: input.status,
+            deltaM: Number.isFinite(input.deltaM) ? input.deltaM : net.mindfulness,
+            deltaF: Number.isFinite(input.deltaF) ? input.deltaF : net.freedom
+        }
+        if (seal) payload.seal = seal
+        this.client.send('peer-state', payload)
+        return ok(undefined)
+    }
+
+    shareCard(input: OnlineShareInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const { name, seal } = this.selfProfile()
+        const { titleM, titleF } = this.selfTitles()
+        const verdictText = (input.verdictText ?? '').trim()
+        if (!verdictText) return fail('E_VALIDATION', '判词内容为空')
+        const payload: Record<string, unknown> = { name, titleM, titleF, verdictText }
+        if (seal) payload.seal = seal
+        this.client.send('share-card', payload)
+        return ok(undefined)
+    }
+
+    getFriends(): Result<OnlineFriendList> {
+        return ok({ friends: [...this.cache.friends] })
+    }
+
+    friendList(): Result<OnlineFriendList> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('friend-list', {})
+        return ok({ friends: [...this.cache.friends] })
+    }
+
+    friendAdd(input: OnlineFriendAddInput): Result<OnlineFriendList> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const friendCode = (input.friendCode ?? '').trim().toUpperCase()
+        if (!friendCode) return fail('E_VALIDATION', '修行号不能为空')
+        this.client.send('friend-add', { friendCode })
+        this.client.send('friend-request-list', {})
+        return ok({ friends: [...this.cache.friends] })
+    }
+
+    friendRequests(): Result<OnlineFriendRequestList> {
+        if (!this.client || !this.client.isOpen()) return ok({ requests: [] })
+        this.client.send('friend-request-list', {})
+        return ok({ requests: [...this.cache.friendRequests] })
+    }
+
+    friendAccept(input: OnlineFriendActionInput): Result<OnlineFriendRequestList> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const fromDeviceId = (input.fromDeviceId ?? '').trim()
+        if (!fromDeviceId) return fail('E_VALIDATION', '申请标识不能为空')
+        this.client.send('friend-request-accept', { fromDeviceId })
+        return ok({ requests: [...this.cache.friendRequests] })
+    }
+
+    friendReject(input: OnlineFriendActionInput): Result<OnlineFriendRequestList> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const fromDeviceId = (input.fromDeviceId ?? '').trim()
+        if (!fromDeviceId) return fail('E_VALIDATION', '申请标识不能为空')
+        this.client.send('friend-request-reject', { fromDeviceId })
+        return ok({ requests: [...this.cache.friendRequests] })
+    }
+
+    friendRemove(input: OnlineFriendRemoveInput): Result<OnlineFriendList> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('friend-remove', { deviceId: input.deviceId })
+        return ok({ friends: [...this.cache.friends] })
+    }
+
+    friendInvite(input: OnlineFriendInviteInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const roomCode = input.roomCode ?? this.cache.roomCode ?? ''
+        if (!roomCode) return fail('E_CONFLICT', '尚未进入房间，无法邀请')
+        this.client.send('friend-invite', { toDeviceId: input.toDeviceId, roomCode })
+        return ok(undefined)
+    }
+
+    chat(input: OnlineChatInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        const text = (input.text ?? '').trim()
+        if (!text) return fail('E_VALIDATION', '消息不能为空')
+        this.client.send('chat', { text })
+        return ok(undefined)
+    }
+
+    announce(input: OnlineAnnounceInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('announce', { text: (input.text ?? '').slice(0, 200) })
+        return ok(undefined)
+    }
+
+    kick(input: OnlineKickInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('kick', { deviceId: input.deviceId })
+        return ok(undefined)
+    }
+
+    transferHost(input: OnlineTransferHostInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('transfer-host', { deviceId: input.deviceId })
+        return ok(undefined)
+    }
+
+    startFocus(input: OnlineFocusStartInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('focus-start', { plannedMinutes: input.plannedMinutes })
+        return ok(undefined)
+    }
+
+    stopFocus(): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('focus-stop', {})
+        return ok(undefined)
+    }
+
+    setTeamGoal(input: OnlineTeamGoalInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('team-goal', { targetMinutes: input.targetMinutes })
+        return ok(undefined)
+    }
+
+    cheer(input: OnlineCheerInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('cheer', { toDeviceId: input.toDeviceId, kind: input.kind })
+        return ok(undefined)
+    }
+
+    verdictLike(input: OnlineVerdictLikeInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('verdict-like', { cardId: input.cardId })
+        return ok(undefined)
+    }
+
+    verdictConsensus(input: OnlineVerdictConsensusInput): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('verdict-consensus', { cardId: input.cardId })
+        return ok(undefined)
+    }
+
+    requestRoomReport(): Result<void> {
+        if (!this.client || !this.client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
+        this.client.send('room-report-request', {})
+        return ok(undefined)
+    }
+
+    shutdown(): void {
+        if (this.client) this.client.disconnect()
+        this.client = null
+        this.cache.state = 'offline'
+        this.resetRoomState()
+        this.cache.friendRequests = []
     }
 }
 
-function resetRoomState(): void {
-    cache.roomCode = null
-    cache.isHost = false
-    cache.members = []
-    cache.board = []
-    cache.cards = []
-    cache.chatMessages = []
-    cache.announce = null
-    cache.hostDeviceId = null
-    cache.focus = null
-    cache.team = null
-    cache.cheers = []
-    cache.verdicts = []
-    cache.consensus = null
-    cache.report = null
+// 以 ServiceContext 为键隔离会话：桌面端只有一个 ctx，Web 端每个账号各自一个 ctx
+const sessions = new WeakMap<ServiceContext, OnlineSession>()
+
+function sessionOf(ctx: ServiceContext): OnlineSession {
+    let session = sessions.get(ctx)
+    if (!session) {
+        session = new OnlineSession(ctx)
+        sessions.set(ctx, session)
+    }
+    return session
 }
 
 export function getStatus(ctx: ServiceContext): Result<OnlineStatus> {
-    if (!cache.serverUrl) cache.serverUrl = ctx.doc.settings.onlineServerUrl ?? ''
-    if (!cache.deviceId) syncIdentity(ctx)
-    return ok(statusOf())
+    return sessionOf(ctx).getStatus()
 }
 
 export function getSnapshot(ctx: ServiceContext): Result<OnlineSnapshot> {
-    getStatus(ctx)
-    return ok(snapshotOf())
+    return sessionOf(ctx).getSnapshot()
 }
 
 export function connectOnline(ctx: ServiceContext, input: OnlineConnectInput): Result<OnlineStatus> {
-    const serverUrl = (input.serverUrl ?? '').trim()
-    if (!serverUrl) return fail('E_VALIDATION', '服务器地址不能为空')
-    syncIdentity(ctx)
-    cache.serverUrl = serverUrl
-    cache.state = 'connecting'
-    cache.error = ''
-    void ctx.commit((draft) => {
-        draft.settings.onlineEnabled = true
-        draft.settings.onlineServerUrl = serverUrl
-    })
-    if (client) client.disconnect()
-    client = new OnlineClient({
-        onState: (state, detail) => {
-            cache.state = state
-            if (detail) cache.error = detail
-            if (state === 'offline' && !detail) cache.error = ''
-            emitStatus(ctx)
-            if (state === 'connected') autoRegister(ctx)
-        },
-        onMessage: (type, payload) => handleMessage(ctx, type, payload)
-    })
-    client.connect(serverUrl)
-    emitStatus(ctx)
-    return ok(statusOf())
+    return sessionOf(ctx).connectOnline(input)
 }
 
 export function disconnectOnline(ctx: ServiceContext): Result<OnlineStatus> {
-    if (client) {
-        if (cache.roomCode && client.isOpen()) client.send('room-leave', {})
-        client.disconnect()
-    }
-    client = null
-    cache.state = 'offline'
-    resetRoomState()
-    cache.error = ''
-    void ctx.commit((draft) => {
-        draft.settings.onlineEnabled = false
-    })
-    emitStatus(ctx)
-    emitSnapshot(ctx)
-    return ok(statusOf())
+    return sessionOf(ctx).disconnectOnline()
 }
 
 export function registerOnline(ctx: ServiceContext, input: OnlineRegisterInput): Result<OnlineStatus> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const { deviceId } = syncIdentity(ctx)
-    if (input.friendCode) cache.friendCode = input.friendCode
-    if (input.friendCode) {
-        void ctx.commit((draft) => {
-            draft.settings.onlineFriendCode = input.friendCode
-        })
-    }
-    const payload: Record<string, unknown> = { deviceId, name: input.name, friendCode: input.friendCode }
-    if (input.seal) payload.seal = input.seal
-    client.send('hello', payload)
-    return ok(statusOf())
+    return sessionOf(ctx).registerOnline(input)
 }
 
 export function roomCreate(ctx: ServiceContext, input: OnlineRoomCreateInput): Result<OnlineStatus> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const payload: Record<string, unknown> = {}
-    if (input.passphrase) payload.passphrase = input.passphrase
-    client.send('room-create', payload)
-    cache.isHost = true
-    return ok(statusOf())
+    return sessionOf(ctx).roomCreate(input)
 }
 
 export function roomJoin(ctx: ServiceContext, input: OnlineRoomJoinInput): Result<OnlineStatus> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const roomCode = (input.roomCode ?? '').trim().toUpperCase()
-    if (!roomCode) return fail('E_VALIDATION', '房间码不能为空')
-    const payload: Record<string, unknown> = { roomCode }
-    if (input.passphrase) payload.passphrase = input.passphrase
-    client.send('room-join', payload)
-    cache.isHost = false
-    return ok(statusOf())
+    return sessionOf(ctx).roomJoin(input)
 }
 
 export function roomLeave(ctx: ServiceContext): Result<OnlineStatus> {
-    if (client) client.send('room-leave', {})
-    resetRoomState()
-    emitStatus(ctx)
-    emitSnapshot(ctx)
-    return ok(statusOf())
+    return sessionOf(ctx).roomLeave()
 }
 
 export function roomDissolve(ctx: ServiceContext): Result<OnlineStatus> {
-    if (client) client.send('room-leave', { dissolve: true })
-    resetRoomState()
-    emitStatus(ctx)
-    emitSnapshot(ctx)
-    return ok(statusOf())
+    return sessionOf(ctx).roomDissolve()
 }
 
 export function sendState(ctx: ServiceContext, input: OnlineStateInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const { deviceId } = syncIdentity(ctx)
-    const { name, seal } = selfProfile(ctx)
-    const { titleM, titleF } = selfTitles(ctx)
-    const net = ctx.dayNet(ctx.today())
-    const payload: Record<string, unknown> = {
-        deviceId,
-        name,
-        titleM: input.titleM ?? titleM,
-        titleF: input.titleF ?? titleF,
-        status: input.status,
-        deltaM: Number.isFinite(input.deltaM) ? input.deltaM : net.mindfulness,
-        deltaF: Number.isFinite(input.deltaF) ? input.deltaF : net.freedom
-    }
-    if (seal) payload.seal = seal
-    client.send('peer-state', payload)
-    return ok(undefined)
+    return sessionOf(ctx).sendState(input)
 }
 
 export function shareCard(ctx: ServiceContext, input: OnlineShareInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const { name, seal } = selfProfile(ctx)
-    const { titleM, titleF } = selfTitles(ctx)
-    const verdictText = (input.verdictText ?? '').trim()
-    if (!verdictText) return fail('E_VALIDATION', '判词内容为空')
-    const payload: Record<string, unknown> = { name, titleM, titleF, verdictText }
-    if (seal) payload.seal = seal
-    client.send('share-card', payload)
-    return ok(undefined)
+    return sessionOf(ctx).shareCard(input)
 }
 
-export function getFriends(_ctx: ServiceContext): Result<OnlineFriendList> {
-    return ok({ friends: [...cache.friends] })
+export function getFriends(ctx: ServiceContext): Result<OnlineFriendList> {
+    return sessionOf(ctx).getFriends()
 }
 
-export function friendList(_ctx: ServiceContext): Result<OnlineFriendList> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('friend-list', {})
-    return ok({ friends: [...cache.friends] })
+export function friendList(ctx: ServiceContext): Result<OnlineFriendList> {
+    return sessionOf(ctx).friendList()
 }
 
-export function friendAdd(_ctx: ServiceContext, input: OnlineFriendAddInput): Result<OnlineFriendList> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const friendCode = (input.friendCode ?? '').trim()
-    if (!friendCode) return fail('E_VALIDATION', '好友码不能为空')
-    client.send('friend-add', { friendCode })
-    return ok({ friends: [...cache.friends] })
+export function friendAdd(ctx: ServiceContext, input: OnlineFriendAddInput): Result<OnlineFriendList> {
+    return sessionOf(ctx).friendAdd(input)
 }
 
-export function friendRemove(_ctx: ServiceContext, input: OnlineFriendRemoveInput): Result<OnlineFriendList> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('friend-remove', { deviceId: input.deviceId })
-    return ok({ friends: [...cache.friends] })
+export function friendRequests(ctx: ServiceContext): Result<OnlineFriendRequestList> {
+    return sessionOf(ctx).friendRequests()
 }
 
-export function friendInvite(_ctx: ServiceContext, input: OnlineFriendInviteInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const roomCode = input.roomCode ?? cache.roomCode ?? ''
-    if (!roomCode) return fail('E_CONFLICT', '尚未进入房间，无法邀请')
-    client.send('friend-invite', { toDeviceId: input.toDeviceId, roomCode })
-    return ok(undefined)
+export function friendAccept(ctx: ServiceContext, input: OnlineFriendActionInput): Result<OnlineFriendRequestList> {
+    return sessionOf(ctx).friendAccept(input)
 }
 
-export function chat(_ctx: ServiceContext, input: OnlineChatInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    const text = (input.text ?? '').trim()
-    if (!text) return fail('E_VALIDATION', '消息不能为空')
-    client.send('chat', { text })
-    return ok(undefined)
+export function friendReject(ctx: ServiceContext, input: OnlineFriendActionInput): Result<OnlineFriendRequestList> {
+    return sessionOf(ctx).friendReject(input)
 }
 
-export function announce(_ctx: ServiceContext, input: OnlineAnnounceInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('announce', { text: (input.text ?? '').slice(0, 200) })
-    return ok(undefined)
+export function friendRemove(ctx: ServiceContext, input: OnlineFriendRemoveInput): Result<OnlineFriendList> {
+    return sessionOf(ctx).friendRemove(input)
 }
 
-export function kick(_ctx: ServiceContext, input: OnlineKickInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('kick', { deviceId: input.deviceId })
-    return ok(undefined)
+export function friendInvite(ctx: ServiceContext, input: OnlineFriendInviteInput): Result<void> {
+    return sessionOf(ctx).friendInvite(input)
 }
 
-export function transferHost(_ctx: ServiceContext, input: OnlineTransferHostInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('transfer-host', { deviceId: input.deviceId })
-    return ok(undefined)
+export function chat(ctx: ServiceContext, input: OnlineChatInput): Result<void> {
+    return sessionOf(ctx).chat(input)
 }
 
-export function startFocus(_ctx: ServiceContext, input: OnlineFocusStartInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('focus-start', { plannedMinutes: input.plannedMinutes })
-    return ok(undefined)
+export function announce(ctx: ServiceContext, input: OnlineAnnounceInput): Result<void> {
+    return sessionOf(ctx).announce(input)
 }
 
-export function stopFocus(_ctx: ServiceContext): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('focus-stop', {})
-    return ok(undefined)
+export function kick(ctx: ServiceContext, input: OnlineKickInput): Result<void> {
+    return sessionOf(ctx).kick(input)
 }
 
-export function setTeamGoal(_ctx: ServiceContext, input: OnlineTeamGoalInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('team-goal', { targetMinutes: input.targetMinutes })
-    return ok(undefined)
+export function transferHost(ctx: ServiceContext, input: OnlineTransferHostInput): Result<void> {
+    return sessionOf(ctx).transferHost(input)
 }
 
-export function cheer(_ctx: ServiceContext, input: OnlineCheerInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('cheer', { toDeviceId: input.toDeviceId, kind: input.kind })
-    return ok(undefined)
+export function startFocus(ctx: ServiceContext, input: OnlineFocusStartInput): Result<void> {
+    return sessionOf(ctx).startFocus(input)
 }
 
-export function verdictLike(_ctx: ServiceContext, input: OnlineVerdictLikeInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('verdict-like', { cardId: input.cardId })
-    return ok(undefined)
+export function stopFocus(ctx: ServiceContext): Result<void> {
+    return sessionOf(ctx).stopFocus()
 }
 
-export function verdictConsensus(_ctx: ServiceContext, input: OnlineVerdictConsensusInput): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('verdict-consensus', { cardId: input.cardId })
-    return ok(undefined)
+export function setTeamGoal(ctx: ServiceContext, input: OnlineTeamGoalInput): Result<void> {
+    return sessionOf(ctx).setTeamGoal(input)
 }
 
-export function requestRoomReport(_ctx: ServiceContext): Result<void> {
-    if (!client || !client.isOpen()) return fail('E_CONFLICT', '尚未连接到服务器')
-    client.send('room-report-request', {})
-    return ok(undefined)
+export function cheer(ctx: ServiceContext, input: OnlineCheerInput): Result<void> {
+    return sessionOf(ctx).cheer(input)
 }
 
+export function verdictLike(ctx: ServiceContext, input: OnlineVerdictLikeInput): Result<void> {
+    return sessionOf(ctx).verdictLike(input)
+}
+
+export function verdictConsensus(ctx: ServiceContext, input: OnlineVerdictConsensusInput): Result<void> {
+    return sessionOf(ctx).verdictConsensus(input)
+}
+
+export function requestRoomReport(ctx: ServiceContext): Result<void> {
+    return sessionOf(ctx).requestRoomReport()
+}
+
+// 进程退出：各用户会话随进程结束，无需跨账号全局清理
 export function shutdownOnline(): void {
-    if (client) client.disconnect()
-    client = null
-    cache.state = 'offline'
-    resetRoomState()
+    /* 会话以 WeakMap 隔离持有，进程退出时无需逐个清理 */
 }

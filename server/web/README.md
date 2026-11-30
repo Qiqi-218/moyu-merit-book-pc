@@ -46,6 +46,7 @@ WEB_PORT=3100 WEB_DATA_DIR=./data/web-test WEB_INVITE_CODES=MYCODE2024 node out/
 | `WEB_INVITE_CODES` | 空 | 邀请码，多个用英文逗号分隔；为空时首次启动自动生成 |
 | `WEB_APP_VERSION` | 根 `package.json` 的 `version` | 写入各用户数据文档的版本号 |
 | `WEB_RULES_PATH` | `resources/rules/default-rules.json` | 默认规则文件路径（相对路径按当前工作目录解析） |
+| `WEB_DEFAULT_RELAY_URL` | 空 | 新用户默认联机中继地址（如 `ws://127.0.0.1:8080/ws`）；为空则不填充 |
 
 ## 接口清单
 

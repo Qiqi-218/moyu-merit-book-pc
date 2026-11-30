@@ -13,6 +13,10 @@ export const MESSAGE_TYPES = new Set([
     'share-offer',
     'share-card',
     'friend-add',
+    'friend-request',
+    'friend-request-list',
+    'friend-request-accept',
+    'friend-request-reject',
     'friend-list',
     'friend-remove',
     'friend-invite',
@@ -71,6 +75,18 @@ const FORBIDDEN_KEYS = [
 ]
 
 const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+export const FRIEND_CODE_LENGTH = 6
+export const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export function normalizeFriendCode(code) {
+    return typeof code === 'string' ? code.trim().toUpperCase() : ''
+}
+
+export function isValidFriendCode(code) {
+    const normalized = normalizeFriendCode(code)
+    return normalized.length === FRIEND_CODE_LENGTH && /^[A-Z0-9]+$/.test(normalized)
+}
 
 export function envelopeError(raw, maxBytes = 4096) {
     if (Buffer.byteLength(raw, 'utf8') > maxBytes) return 'MESSAGE_TOO_LARGE'
@@ -147,6 +163,18 @@ export function roomCreateError(payload) {
 export function friendAddError(payload) {
     if (typeof payload !== 'object' || payload === null) return 'FRIEND_ADD_INVALID'
     if (typeof payload.friendCode !== 'string' || payload.friendCode.trim().length < 1 || payload.friendCode.length > 32) return 'FRIEND_CODE_INVALID'
+    return null
+}
+
+export function friendRequestError(payload) {
+    if (typeof payload !== 'object' || payload === null) return 'FRIEND_REQUEST_INVALID'
+    if (!isValidFriendCode(payload.friendCode)) return 'FRIEND_CODE_INVALID'
+    return null
+}
+
+export function friendRequestActionError(payload) {
+    if (typeof payload !== 'object' || payload === null) return 'FRIEND_REQUEST_INVALID'
+    if (typeof payload.fromDeviceId !== 'string' || payload.fromDeviceId.length < 1 || payload.fromDeviceId.length > 128) return 'FRIEND_DEVICE_INVALID'
     return null
 }
 

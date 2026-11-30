@@ -89,10 +89,46 @@ export interface OnlineFriend {
     titleM: string | null
     titleF: string | null
     status: OnlinePeerStatus
+    online: boolean
+    friendCode: string
 }
 
 export interface OnlineFriendList {
     friends: OnlineFriend[]
+}
+
+// 好友申请（来自 friend-request-list，字段与中继列表项一致）
+export interface OnlineFriendRequest {
+    fromDeviceId: string
+    name: string
+    seal: string | null
+    titleM: string | null
+    titleF: string | null
+    friendCode: string
+    createdAt: number
+    updatedAt: number
+}
+
+export interface OnlineFriendRequestList {
+    requests: OnlineFriendRequest[]
+}
+
+export interface OnlineFriendRequestInput {
+    friendCode: string
+}
+
+export interface OnlineFriendActionInput {
+    fromDeviceId: string
+}
+
+// friend-request 事件 payload（中继推送字段前缀为 from）
+export interface OnlineFriendRequestEvent {
+    fromDeviceId: string
+    fromName: string
+    fromSeal: string | null
+    fromFriendCode: string
+    fromTitleM: string | null
+    fromTitleF: string | null
 }
 
 export interface OnlineFriendAddInput {

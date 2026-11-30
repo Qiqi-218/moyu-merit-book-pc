@@ -8,7 +8,7 @@ import { guardPayload } from '../../src/main/ipc/guard'
 import { createChannelHandlers, LOCK_WHITELIST } from '../../src/main/ipc/channelHandlers'
 import type { ChannelHandler, ChannelPlatformOps } from '../../src/main/ipc/channelHandlers'
 import type { ServiceContext } from '../../src/main/services/context'
-import type { AuthService } from './auth'
+import type { AuthService, AuthUser } from './auth'
 import type { EventHub } from './events'
 import type { RuntimeManager } from './runtime'
 
@@ -165,7 +165,7 @@ export function createHttpServer(deps: ServerDeps): Server {
         return handlers
     }
 
-    function currentUser(req: IncomingMessage): { uid: string; username: string } | null {
+    function currentUser(req: IncomingMessage): AuthUser | null {
         return deps.auth.sessionOf(readCookie(req.headers.cookie, COOKIE_NAME))
     }
 

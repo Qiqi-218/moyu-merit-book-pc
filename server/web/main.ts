@@ -13,6 +13,7 @@ interface WebConfig {
     inviteCodes: string[]
     appVersion: string
     rulesPath: string
+    defaultRelayUrl: string
 }
 
 function envValue(name: string, fallback: string): string {
@@ -43,7 +44,8 @@ function loadConfig(): WebConfig {
         dataDir: resolve(process.cwd(), envValue('WEB_DATA_DIR', './data/web')),
         inviteCodes,
         appVersion: envValue('WEB_APP_VERSION', readPackageVersion()),
-        rulesPath: resolve(process.cwd(), envValue('WEB_RULES_PATH', 'resources/rules/default-rules.json'))
+        rulesPath: resolve(process.cwd(), envValue('WEB_RULES_PATH', 'resources/rules/default-rules.json')),
+        defaultRelayUrl: envValue('WEB_DEFAULT_RELAY_URL', '')
     }
 }
 
@@ -61,9 +63,11 @@ async function main(): Promise<void> {
             appVersion: config.appVersion,
             buildTime,
             rulesPath: config.rulesPath,
+            defaultRelayUrl: config.defaultRelayUrl,
             clock
         },
-        events
+        events,
+        auth
     )
     const platform = createWebPlatform()
 

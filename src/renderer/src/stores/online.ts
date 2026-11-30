@@ -11,6 +11,7 @@ import type {
     OnlineFriend,
     OnlineFriendInvite,
     OnlineFriendList,
+    OnlineFriendRequest,
     OnlineRoomJoinInput,
     OnlineSnapshot,
     OnlineStatus,
@@ -22,6 +23,7 @@ export const useOnlineStore = defineStore('online', {
         status: null as OnlineStatus | null,
         snapshot: null as OnlineSnapshot | null,
         friends: [] as OnlineFriend[],
+        friendRequests: [] as OnlineFriendRequest[],
         friendInvite: null as OnlineFriendInvite | null,
         chatMessages: [] as OnlineChatMessage[],
         announce: null as OnlineAnnounce | null,
@@ -54,6 +56,9 @@ export const useOnlineStore = defineStore('online', {
         },
         hydrateFriends(list: OnlineFriendList): void {
             this.friends = list.friends
+        },
+        hydrateFriendRequests(list: OnlineFriendRequest[]): void {
+            this.friendRequests = list
         },
         setInvite(invite: OnlineFriendInvite | null): void {
             this.friendInvite = invite
@@ -107,6 +112,7 @@ export const useOnlineStore = defineStore('online', {
             const [statusResult, snapshotResult] = await Promise.all([window.moyu.online.status(), window.moyu.online.snapshot()])
             if (statusResult.ok && !this.status) this.status = statusResult.data
             if (snapshotResult.ok) this.hydrateSnapshot(snapshotResult.data)
+            if (this.connected) await this.loadFriendRequests()
         },
         async connect(input: OnlineConnectInput): Promise<string | null> {
             const result = await window.moyu.online.connect(input)
@@ -119,6 +125,7 @@ export const useOnlineStore = defineStore('online', {
             if (result.ok) this.status = result.data
             this.snapshot = null
             this.friends = []
+            this.friendRequests = []
             this.friendInvite = null
             this.chatMessages = []
             this.announce = null
@@ -163,10 +170,27 @@ export const useOnlineStore = defineStore('online', {
             const result = await window.moyu.online.friendList()
             if (result.ok) this.friends = result.data.friends
         },
+        async loadFriendRequests(): Promise<void> {
+            if (!this.connected) return
+            const result = await window.moyu.online.friendRequests()
+            if (result.ok) this.hydrateFriendRequests(result.data.requests)
+        },
         async addFriend(friendCode: string): Promise<string | null> {
             const result = await window.moyu.online.friendAdd({ friendCode })
             if (!result.ok) return result.error.message
             this.friends = result.data.friends
+            return null
+        },
+        async acceptFriend(fromDeviceId: string): Promise<string | null> {
+            const result = await window.moyu.online.friendAccept({ fromDeviceId })
+            if (!result.ok) return result.error.message
+            this.hydrateFriendRequests(result.data.requests)
+            return null
+        },
+        async rejectFriend(fromDeviceId: string): Promise<string | null> {
+            const result = await window.moyu.online.friendReject({ fromDeviceId })
+            if (!result.ok) return result.error.message
+            this.hydrateFriendRequests(result.data.requests)
             return null
         },
         async removeFriend(deviceId: string): Promise<string | null> {

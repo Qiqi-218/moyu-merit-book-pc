@@ -4,6 +4,7 @@ import { BackupManager } from '../../src/main/store/backupManager'
 import { migrate } from '../../src/main/store/migrator'
 import { ServiceContext } from '../../src/main/services/context'
 import { ensureRulesFile } from '../../src/main/services/rulesService'
+import type { AuthService } from './auth'
 import type { EventHub } from './events'
 
 export interface UserRuntime {
@@ -17,6 +18,7 @@ export interface RuntimeConfig {
     appVersion: string
     buildTime: string
     rulesPath: string
+    defaultRelayUrl: string
     clock: () => number
 }
 
@@ -25,7 +27,8 @@ export class RuntimeManager {
 
     constructor(
         private readonly config: RuntimeConfig,
-        private readonly events: EventHub
+        private readonly events: EventHub,
+        private readonly auth: AuthService
     ) { }
 
     getRuntime(uid: string): Promise<UserRuntime> {
@@ -52,6 +55,21 @@ export class RuntimeManager {
         }
         const ctx = new ServiceContext(store, backup, this.config.appVersion, this.config.buildTime, emit, this.config.clock)
         ctx.unlocked = true
+        // 强制对齐稳定身份：同一账号在任意浏览器上 deviceId 与修行号保持不变
+        const user = this.auth.getUser(uid)
+        const desiredDeviceId = `web-${uid}`
+        const desiredFriendCode = user?.friendCode ?? ''
+        const settings = ctx.doc.settings
+        const needsRelay = !settings.onlineServerUrl && Boolean(this.config.defaultRelayUrl)
+        if (settings.onlineDeviceId !== desiredDeviceId || settings.onlineFriendCode !== desiredFriendCode || needsRelay) {
+            await ctx.commit((draft) => {
+                draft.settings.onlineDeviceId = desiredDeviceId
+                draft.settings.onlineFriendCode = desiredFriendCode
+                if (!draft.settings.onlineServerUrl && this.config.defaultRelayUrl) {
+                    draft.settings.onlineServerUrl = this.config.defaultRelayUrl
+                }
+            })
+        }
         return { uid, ctx, store }
     }
 

@@ -27,6 +27,8 @@ class SqliteRelayStore {
             CREATE TABLE IF NOT EXISTS members (room_code TEXT NOT NULL, device_id TEXT NOT NULL, joined_at INTEGER NOT NULL, PRIMARY KEY (room_code, device_id));
             CREATE TABLE IF NOT EXISTS peer_states (device_id TEXT PRIMARY KEY, room_code TEXT NOT NULL, name TEXT, seal TEXT, title_m TEXT, title_f TEXT, status TEXT, delta_m REAL DEFAULT 0, delta_f REAL DEFAULT 0, updated_at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS share_cards (room_code TEXT NOT NULL, device_id TEXT NOT NULL, name TEXT, seal TEXT, title_m TEXT, title_f TEXT, verdict_text TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (room_code, device_id));
+            CREATE TABLE IF NOT EXISTS friendship (a TEXT NOT NULL, b TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (a, b));
+            CREATE TABLE IF NOT EXISTS friend_request (from_device_id TEXT NOT NULL, to_device_id TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (from_device_id, to_device_id));
         `)
     }
 
@@ -45,6 +47,52 @@ class SqliteRelayStore {
             return
         }
         this.db.prepare('INSERT INTO devices (device_id, name, seal, friend_code, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?)').run(deviceId, name, seal, friendCode, now, now)
+    }
+
+    findDeviceByFriendCode(code) {
+        const normalized = typeof code === 'string' ? code.trim().toUpperCase() : ''
+        if (!normalized) return null
+        return this.db.prepare('SELECT * FROM devices WHERE UPPER(friend_code) = ?').get(normalized) ?? null
+    }
+
+    addFriendship(a, b, now = Date.now()) {
+        const insert = this.db.prepare('INSERT OR IGNORE INTO friendship (a, b, created_at) VALUES (?, ?, ?)')
+        insert.run(a, b, now)
+        insert.run(b, a, now)
+    }
+
+    removeFriendship(a, b) {
+        this.db.prepare('DELETE FROM friendship WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)').run(a, b, b, a)
+    }
+
+    listFriends(deviceId) {
+        return this.db.prepare('SELECT b FROM friendship WHERE a = ? ORDER BY created_at ASC').all(deviceId).map((r) => r.b)
+    }
+
+    addFriendRequest(fromDeviceId, toDeviceId, now = Date.now()) {
+        this.db.prepare(`
+            INSERT INTO friend_request (from_device_id, to_device_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(from_device_id, to_device_id) DO UPDATE SET updated_at = excluded.updated_at
+        `).run(fromDeviceId, toDeviceId, now, now)
+    }
+
+    listFriendRequests(toDeviceId) {
+        return this.db.prepare(`
+            SELECT r.from_device_id, r.to_device_id, r.created_at, r.updated_at, d.name, d.seal, d.friend_code
+            FROM friend_request r
+            LEFT JOIN devices d ON d.device_id = r.from_device_id
+            WHERE r.to_device_id = ?
+            ORDER BY r.updated_at DESC
+        `).all(toDeviceId)
+    }
+
+    removeFriendRequest(fromDeviceId, toDeviceId) {
+        this.db.prepare('DELETE FROM friend_request WHERE from_device_id = ? AND to_device_id = ?').run(fromDeviceId, toDeviceId)
+    }
+
+    hasFriendRequest(fromDeviceId, toDeviceId) {
+        return Boolean(this.db.prepare('SELECT 1 FROM friend_request WHERE from_device_id = ? AND to_device_id = ?').get(fromDeviceId, toDeviceId))
     }
 
     countRooms() {
@@ -136,7 +184,7 @@ class SqliteRelayStore {
 class JsonRelayStore {
     constructor(dbPath) {
         this.path = dbPath === ':memory:' ? null : dbPath.replace(/\.db$/, '.json')
-        this.data = { devices: {}, rooms: {}, members: [], peerStates: {}, shareCards: [] }
+        this.data = { devices: {}, rooms: {}, members: [], peerStates: {}, shareCards: [], friendship: [], friendRequests: [] }
         if (this.path) {
             mkdirSync(dirname(this.path), { recursive: true })
             if (existsSync(this.path)) {
@@ -152,6 +200,8 @@ class JsonRelayStore {
         this.data.members ??= []
         this.data.peerStates ??= {}
         this.data.shareCards ??= []
+        this.data.friendship ??= []
+        this.data.friendRequests ??= []
     }
 
     persist() {
@@ -182,6 +232,68 @@ class JsonRelayStore {
             this.data.devices[deviceId] = { device_id: deviceId, name, seal, friend_code: friendCode ?? null, created_at: now, last_seen: now }
         }
         this.persist()
+    }
+
+    findDeviceByFriendCode(code) {
+        const normalized = typeof code === 'string' ? code.trim().toUpperCase() : ''
+        if (!normalized) return null
+        for (const device of Object.values(this.data.devices)) {
+            if (typeof device.friend_code === 'string' && device.friend_code.toUpperCase() === normalized) return device
+        }
+        return null
+    }
+
+    addFriendship(a, b, now = Date.now()) {
+        const exists = (x, y) => this.data.friendship.some((f) => f.a === x && f.b === y)
+        if (!exists(a, b)) this.data.friendship.push({ a, b, created_at: now })
+        if (!exists(b, a)) this.data.friendship.push({ a: b, b: a, created_at: now })
+        this.persist()
+    }
+
+    removeFriendship(a, b) {
+        this.data.friendship = this.data.friendship.filter((f) => !((f.a === a && f.b === b) || (f.a === b && f.b === a)))
+        this.persist()
+    }
+
+    listFriends(deviceId) {
+        return this.data.friendship.filter((f) => f.a === deviceId).sort((x, y) => x.created_at - y.created_at).map((f) => f.b)
+    }
+
+    addFriendRequest(fromDeviceId, toDeviceId, now = Date.now()) {
+        const existing = this.data.friendRequests.find((r) => r.from_device_id === fromDeviceId && r.to_device_id === toDeviceId)
+        if (existing) {
+            existing.updated_at = now
+        } else {
+            this.data.friendRequests.push({ from_device_id: fromDeviceId, to_device_id: toDeviceId, created_at: now, updated_at: now })
+        }
+        this.persist()
+    }
+
+    listFriendRequests(toDeviceId) {
+        return this.data.friendRequests
+            .filter((r) => r.to_device_id === toDeviceId)
+            .sort((x, y) => y.updated_at - x.updated_at)
+            .map((r) => {
+                const device = this.data.devices[r.from_device_id] ?? {}
+                return {
+                    from_device_id: r.from_device_id,
+                    to_device_id: r.to_device_id,
+                    created_at: r.created_at,
+                    updated_at: r.updated_at,
+                    name: device.name ?? null,
+                    seal: device.seal ?? null,
+                    friend_code: device.friend_code ?? null
+                }
+            })
+    }
+
+    removeFriendRequest(fromDeviceId, toDeviceId) {
+        this.data.friendRequests = this.data.friendRequests.filter((r) => !(r.from_device_id === fromDeviceId && r.to_device_id === toDeviceId))
+        this.persist()
+    }
+
+    hasFriendRequest(fromDeviceId, toDeviceId) {
+        return this.data.friendRequests.some((r) => r.from_device_id === fromDeviceId && r.to_device_id === toDeviceId)
     }
 
     countRooms() {

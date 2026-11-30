@@ -13,7 +13,7 @@ import type {
     TitlePromotion,
     WindowState
 } from '@shared/types/dto'
-import type { OnlineAnnounce, OnlineChatMessage, OnlineCheerBoard, OnlineCheerEvent, OnlineFocusState, OnlineFriendList, OnlineFriendInvite, OnlineHostChanged, OnlineMember, OnlineRoomReport, OnlineShareCard, OnlineSnapshot, OnlineStatus, OnlineTeamProgress, OnlineVerdictBoard, OnlineVerdictConsensus } from '@shared/types/online'
+import type { OnlineAnnounce, OnlineChatMessage, OnlineCheerBoard, OnlineCheerEvent, OnlineFocusState, OnlineFriendList, OnlineFriendInvite, OnlineFriendRequestEvent, OnlineFriendRequestList, OnlineHostChanged, OnlineMember, OnlineRoomReport, OnlineShareCard, OnlineSnapshot, OnlineStatus, OnlineTeamProgress, OnlineVerdictBoard, OnlineVerdictConsensus } from '@shared/types/online'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
     return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>
@@ -154,6 +154,9 @@ export const api: MoyuApi = {
         snapshot: () => invoke(IPC.onlineSnapshot),
         friendList: () => invoke(IPC.onlineFriendList),
         friendAdd: (input) => invoke(IPC.onlineFriendAdd, input),
+        friendRequests: () => invoke(IPC.onlineFriendRequests),
+        friendAccept: (input) => invoke(IPC.onlineFriendAccept, input),
+        friendReject: (input) => invoke(IPC.onlineFriendReject, input),
         friendRemove: (input) => invoke(IPC.onlineFriendRemove, input),
         friendInvite: (input) => invoke(IPC.onlineFriendInvite, input),
         chat: (input) => invoke(IPC.onlineChat, input),
@@ -185,6 +188,8 @@ export const api: MoyuApi = {
         onlineDissolved: (cb) => subscribe<{ roomCode: string; reason: string }>(EVENT_CHANNELS.onlineDissolved, cb),
         onlineError: (cb) => subscribe<{ code: string; message: string }>(EVENT_CHANNELS.onlineError, cb),
         onlineFriends: (cb) => subscribe<OnlineFriendList>(EVENT_CHANNELS.onlineFriends, cb),
+        onlineFriendRequest: (cb) => subscribe<OnlineFriendRequestEvent>(EVENT_CHANNELS.onlineFriendRequest, cb),
+        onlineFriendRequestsChanged: (cb) => subscribe<OnlineFriendRequestList>(EVENT_CHANNELS.onlineFriendRequestsChanged, cb),
         onlineFriendInvite: (cb) => subscribe<OnlineFriendInvite>(EVENT_CHANNELS.onlineFriendInvite, cb),
         onlineChat: (cb) => subscribe<OnlineChatMessage>(EVENT_CHANNELS.onlineChat, cb),
         onlineAnnounce: (cb) => subscribe<OnlineAnnounce>(EVENT_CHANNELS.onlineAnnounce, cb),

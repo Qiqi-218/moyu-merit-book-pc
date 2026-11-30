@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
+import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
@@ -7,6 +7,7 @@ export interface StoredUser {
     username: string
     salt: string
     hash: string
+    friendCode: string
     createdAt: string
 }
 
@@ -19,6 +20,7 @@ export interface InviteRecord {
 export interface AuthUser {
     uid: string
     username: string
+    friendCode: string
 }
 
 interface SessionInfo {
@@ -36,6 +38,9 @@ export type LoginOutcome =
 
 const USERNAME_RE = /^[A-Za-z0-9_\u4e00-\u9fa5]+$/
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+// 修行号字符集：去掉易混淆的 0/O/1/I
+const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const FRIEND_CODE_LENGTH = 6
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_INVITE_USES = 5
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
@@ -74,6 +79,22 @@ function generateInviteCode(): string {
         code += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length]
     }
     return code
+}
+
+// 生成唯一修行号：密码学随机取字符，冲突则重试
+function generateFriendCode(existing: Set<string>): string {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+        let code = ''
+        for (let i = 0; i < FRIEND_CODE_LENGTH; i += 1) {
+            code += FRIEND_CODE_ALPHABET[randomInt(0, FRIEND_CODE_ALPHABET.length)]
+        }
+        if (!existing.has(code)) return code
+    }
+    let fallback = ''
+    for (let i = 0; i < FRIEND_CODE_LENGTH; i += 1) {
+        fallback += FRIEND_CODE_ALPHABET[randomInt(0, FRIEND_CODE_ALPHABET.length)]
+    }
+    return fallback
 }
 
 async function writeJsonAtomic(path: string, data: unknown): Promise<void> {
@@ -124,6 +145,17 @@ export class AuthService {
         await mkdir(this.dataDir, { recursive: true })
         const users = await readJsonArray<StoredUser>(this.usersFile)
         this.users = users.filter((item) => item && typeof item.uid === 'string' && typeof item.username === 'string' && typeof item.salt === 'string' && typeof item.hash === 'string')
+        // 旧用户缺少修行号时补生成并原子写回
+        const usedCodes = new Set(this.users.map((item) => item.friendCode).filter((code): code is string => typeof code === 'string' && code.length > 0))
+        let usersChanged = false
+        for (const user of this.users) {
+            if (!user.friendCode) {
+                user.friendCode = generateFriendCode(usedCodes)
+                usedCodes.add(user.friendCode)
+                usersChanged = true
+            }
+        }
+        if (usersChanged) await writeJsonAtomic(this.usersFile, this.users)
         const invites = await readJsonArray<InviteRecord>(this.invitesFile)
         this.invites = invites
             .filter((item) => item && typeof item.code === 'string' && Array.isArray(item.usedBy))
@@ -169,12 +201,13 @@ export class AuthService {
             const uid = randomUUID()
             const salt = randomBytes(16).toString('hex')
             const hash = hashPassword(pwd, salt)
-            const user: StoredUser = { uid, username: name, salt, hash, createdAt: new Date().toISOString() }
+            const friendCode = generateFriendCode(new Set(this.users.map((item) => item.friendCode).filter((code) => typeof code === 'string' && code.length > 0)))
+            const user: StoredUser = { uid, username: name, salt, hash, friendCode, createdAt: new Date().toISOString() }
             this.users.push(user)
             invite.usedBy.push(uid)
             await writeJsonAtomic(this.usersFile, this.users)
             await writeJsonAtomic(this.invitesFile, this.invites)
-            return { ok: true, user: { uid, username: name } }
+            return { ok: true, user: { uid, username: name, friendCode } }
         })
     }
 
@@ -193,7 +226,7 @@ export class AuthService {
             if (!user) return { ok: false, code: 'E_UNAUTHORIZED', message: '用户名或密码不正确' }
             if (!verifyPassword(pwd, user.salt, user.hash)) return { ok: false, code: 'E_UNAUTHORIZED', message: '用户名或密码不正确' }
             const session = this.issueSession(user.uid)
-            return { ok: true, user: { uid: user.uid, username: user.username }, token: session.token, expiresAt: session.expiresAt }
+            return { ok: true, user: { uid: user.uid, username: user.username, friendCode: user.friendCode }, token: session.token, expiresAt: session.expiresAt }
         })
     }
 
@@ -214,7 +247,13 @@ export class AuthService {
             this.sessions.delete(token)
             return null
         }
-        return { uid: user.uid, username: user.username }
+        return { uid: user.uid, username: user.username, friendCode: user.friendCode }
+    }
+
+    getUser(uid: string): AuthUser | null {
+        const user = this.users.find((item) => item.uid === uid)
+        if (!user) return null
+        return { uid: user.uid, username: user.username, friendCode: user.friendCode }
     }
 
     userCount(): number {

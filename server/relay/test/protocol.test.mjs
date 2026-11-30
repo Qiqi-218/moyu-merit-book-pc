@@ -7,7 +7,14 @@ import {
     computeBoard,
     roomJoinError,
     roomCreateError,
-    isValidRoomCode
+    isValidRoomCode,
+    MESSAGE_TYPES,
+    FRIEND_CODE_LENGTH,
+    FRIEND_CODE_ALPHABET,
+    normalizeFriendCode,
+    isValidFriendCode,
+    friendRequestError,
+    friendRequestActionError
 } from '../lib/protocol.mjs'
 
 function envelope(type, payload) {
@@ -61,4 +68,33 @@ test('加入房间与建房参数校验', () => {
     assert.equal(roomJoinError({ roomCode: 'ABC234', passphrase: 123 }), 'ROOM_PASSPHRASE_INVALID')
     assert.equal(roomCreateError({}), null)
     assert.equal(roomCreateError({ passphrase: 'x'.repeat(65) }), 'ROOM_PASSPHRASE_INVALID')
+})
+test('6 位修行号长度、字符集与归一化', () => {
+    assert.equal(FRIEND_CODE_LENGTH, 6)
+    assert.equal(FRIEND_CODE_ALPHABET, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')
+    assert.equal(normalizeFriendCode(' ab2c3d '), 'AB2C3D')
+    assert.equal(normalizeFriendCode(''), '')
+    assert.equal(isValidFriendCode('ABC234'), true)
+    assert.equal(isValidFriendCode('abc234'), true)
+    assert.equal(isValidFriendCode('ABC23'), false)
+    assert.equal(isValidFriendCode('ABC2345'), false)
+    assert.equal(isValidFriendCode('ABC-23'), false)
+    assert.equal(isValidFriendCode('ABC 23'), false)
+    assert.equal(friendRequestError({ friendCode: 'ABC234' }), null)
+    assert.equal(friendRequestError({ friendCode: 'abc234' }), null)
+    assert.equal(friendRequestError({ friendCode: 'bad' }), 'FRIEND_CODE_INVALID')
+    assert.equal(friendRequestError({}), 'FRIEND_CODE_INVALID')
+    assert.equal(friendRequestError(null), 'FRIEND_REQUEST_INVALID')
+    assert.equal(friendRequestActionError({ fromDeviceId: 'dev-1' }), null)
+    assert.equal(friendRequestActionError({ fromDeviceId: '' }), 'FRIEND_DEVICE_INVALID')
+    assert.equal(friendRequestActionError({ fromDeviceId: 'x'.repeat(129) }), 'FRIEND_DEVICE_INVALID')
+    assert.equal(friendRequestActionError({}), 'FRIEND_DEVICE_INVALID')
+})
+
+test('好友申请相关新消息类型已加入白名单', () => {
+    const types = ['friend-request', 'friend-request-list', 'friend-request-accept', 'friend-request-reject', 'friend-add']
+    for (const type of types) {
+        assert.equal(MESSAGE_TYPES.has(type), true)
+        assert.equal(envelopeError(envelope(type, {})), null)
+    }
 })

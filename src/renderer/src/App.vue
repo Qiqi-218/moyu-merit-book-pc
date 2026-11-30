@@ -16,6 +16,7 @@ import { useAchievementsStore } from '@/stores/achievements'
 import { useEventsStore } from '@/stores/events'
 import { useSettingsStore } from '@/stores/settings'
 import { useOnlineStore } from '@/stores/online'
+import { onlineErrorText } from '@/utils/onlineErrorText'
 
 const route = useRoute()
 const router = useRouter()
@@ -120,12 +121,24 @@ onMounted(async () => {
     }),
     window.moyu.on.onlineStatus((status) => {
       online.hydrateStatus(status)
+      if (status.state === 'connected') {
+        void online.loadFriends()
+        void online.loadFriendRequests()
+      }
     }),
     window.moyu.on.onlineSnapshot((snapshot) => {
       online.hydrateSnapshot(snapshot)
     }),
     window.moyu.on.onlineFriends((list) => {
       online.hydrateFriends(list)
+    }),
+    window.moyu.on.onlineFriendRequest((request) => {
+      const who = request.fromName || '修行者'
+      ui.pushToast(`${who} 发来道友申请`, '去修行房处理', 'info')
+      void online.loadFriendRequests()
+    }),
+    window.moyu.on.onlineFriendRequestsChanged((list) => {
+      online.hydrateFriendRequests(list.requests)
     }),
     window.moyu.on.onlineFriendInvite((invite) => {
       online.setInvite(invite)
@@ -168,7 +181,7 @@ onMounted(async () => {
       ui.pushToast('房间已解散', '房主结束了本次共修')
     }),
     window.moyu.on.onlineError((error) => {
-      ui.pushToast(error.message)
+      ui.pushToast(onlineErrorText(error.code, error.message))
     }),
     window.moyu.on.windowState((state) => {
       fullscreen = state.fullscreen

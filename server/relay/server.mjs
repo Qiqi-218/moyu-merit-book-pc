@@ -11,7 +11,10 @@ import {
     peerStateError,
     roomJoinError,
     roomCreateError,
-    friendAddError,
+    friendRequestError,
+    friendRequestActionError,
+    normalizeFriendCode,
+    isValidFriendCode,
     friendRemoveError,
     friendInviteError,
     chatError,
@@ -36,7 +39,7 @@ const registerWindows = new Map()
 const graceTimers = new Map()
 const profiles = new Map()
 const friendCodes = new Map()
-const friendship = new Map()
+
 const announcements = new Map()
 const roomFocus = new Map()
 const roomTeam = new Map()
@@ -149,16 +152,57 @@ function isOnline(deviceId) {
 }
 
 function friendsPayload(deviceId) {
-    const ids = [...(friendship.get(deviceId) ?? [])]
+    const ids = store.listFriends(deviceId)
     return ids.map((id) => {
-        const profile = profiles.get(id) ?? { name: '修行者', seal: null, titleM: null, titleF: null }
-        return { deviceId: id, name: profile.name, seal: profile.seal, titleM: profile.titleM, titleF: profile.titleF, status: isOnline(id) ? 'online' : 'offline' }
+        const device = store.getDevice(id) ?? {}
+        const profile = profiles.get(id) ?? {}
+        const online = isOnline(id)
+        return {
+            deviceId: id,
+            name: profile.name ?? device.name ?? '修行者',
+            seal: profile.seal ?? device.seal ?? null,
+            titleM: profile.titleM ?? null,
+            titleF: profile.titleF ?? null,
+            friendCode: device.friend_code ?? null,
+            online,
+            status: online ? 'online' : 'offline'
+        }
     })
 }
 
+function pushToDevice(deviceId, type, payload) {
+    let delivered = false
+    for (const [socket, other] of conns) {
+        if (other.deviceId === deviceId && socket.readyState === 1) {
+            send(socket, type, payload)
+            delivered = true
+        }
+    }
+    return delivered
+}
+
 function sendFriendList(deviceId) {
-    const payload = { friends: friendsPayload(deviceId) }
-    for (const [socket, other] of conns) if (other.deviceId === deviceId && socket.readyState === 1) send(socket, 'friend-list', payload)
+    pushToDevice(deviceId, 'friend-list', { friends: friendsPayload(deviceId) })
+}
+
+function friendRequestsPayload(deviceId) {
+    return store.listFriendRequests(deviceId).map((r) => {
+        const profile = profiles.get(r.from_device_id) ?? {}
+        return {
+            fromDeviceId: r.from_device_id,
+            name: profile.name ?? r.name ?? '修行者',
+            seal: profile.seal ?? r.seal ?? null,
+            titleM: profile.titleM ?? null,
+            titleF: profile.titleF ?? null,
+            friendCode: r.friend_code ?? null,
+            createdAt: r.created_at,
+            updatedAt: r.updated_at
+        }
+    })
+}
+
+function sendFriendRequestList(deviceId) {
+    pushToDevice(deviceId, 'friend-request-list', { requests: friendRequestsPayload(deviceId) })
 }
 
 function clearGrace(deviceId) {
@@ -199,16 +243,40 @@ function onHello(ws, state, payload) {
     }
     state.deviceId = payload.deviceId
     state.name = typeof payload.name === 'string' ? payload.name.slice(0, 64) : '修行者'
+    const seal = typeof payload.seal === 'string' ? payload.seal.slice(0, 32) : null
+
+    let candidate = ''
+    if (typeof payload.friendCode === 'string' && payload.friendCode.trim()) {
+        const normalized = normalizeFriendCode(payload.friendCode)
+        if (isValidFriendCode(normalized)) candidate = normalized
+        else sendErr(ws, 'FRIEND_CODE_INVALID', '修行号需为 6 位字母或数字')
+    } else if (existing && existing.friend_code) {
+        candidate = existing.friend_code
+    }
+
+    let friendCodeToStore = null
+    if (candidate) {
+        const onlineOwner = friendCodes.get(candidate)
+        const storedRow = store.findDeviceByFriendCode(candidate)
+        const conflict = (onlineOwner && onlineOwner !== state.deviceId) || (storedRow && storedRow.device_id !== state.deviceId)
+        if (conflict) {
+            log({ level: 'warn', event: 'friend_code_conflict', device: maskId(state.deviceId) })
+        } else {
+            friendCodeToStore = candidate
+            friendCodes.set(candidate, state.deviceId)
+        }
+    }
+
     store.upsertDevice({
         deviceId: payload.deviceId,
         name: state.name,
-        seal: typeof payload.seal === 'string' ? payload.seal.slice(0, 32) : null,
-        friendCode: typeof payload.friendCode === 'string' ? payload.friendCode.slice(0, 32) : null
+        seal,
+        friendCode: friendCodeToStore
     })
-    recordProfile(state.deviceId, { name: state.name, seal: typeof payload.seal === 'string' ? payload.seal.slice(0, 32) : null })
-    if (typeof payload.friendCode === 'string' && payload.friendCode.trim()) friendCodes.set(payload.friendCode.trim().toUpperCase(), state.deviceId)
+    recordProfile(state.deviceId, { name: state.name, seal })
     send(ws, 'welcome', { token: tokenOf(payload.deviceId), protocolVersion: PROTOCOL_VERSION, serverTime: Date.now() })
     sendFriendList(state.deviceId)
+    sendFriendRequestList(state.deviceId)
     log({ event: 'hello', device: maskId(payload.deviceId) })
 }
 
@@ -303,21 +371,65 @@ function onPeerState(ws, state, payload) {
     broadcast(state.roomCode, 'board', boardPayload(state.roomCode))
 }
 
-function onFriendAdd(ws, state, payload) {
+function onFriendRequest(ws, state, payload) {
     if (!state.deviceId) return sendErr(ws, 'NOT_REGISTERED', '请先注册设备')
-    const err = friendAddError(payload)
-    if (err) return sendErr(ws, err, '好友码不正确')
-    const code = payload.friendCode.trim().toUpperCase()
-    const target = friendCodes.get(code)
-    if (!target) return sendErr(ws, 'FRIEND_NOT_FOUND', '没有找到该好友码对应的道友')
+    const err = friendRequestError(payload)
+    if (err) return sendErr(ws, err, '修行号不正确')
+    const code = normalizeFriendCode(payload.friendCode)
+    let target = friendCodes.get(code) ?? null
+    if (!target) {
+        const row = store.findDeviceByFriendCode(code)
+        if (row) target = row.device_id
+    }
+    if (!target) return sendErr(ws, 'FRIEND_NOT_FOUND', '没有找到该修行号对应的道友')
     if (target === state.deviceId) return sendErr(ws, 'FRIEND_SELF', '不能添加自己为好友')
-    if (!friendship.has(state.deviceId)) friendship.set(state.deviceId, new Set())
-    if (!friendship.has(target)) friendship.set(target, new Set())
-    friendship.get(state.deviceId).add(target)
-    friendship.get(target).add(state.deviceId)
+    if (store.listFriends(state.deviceId).includes(target)) return sendErr(ws, 'ALREADY_FRIEND', '你们已经是好友')
+    if (!store.hasFriendRequest(state.deviceId, target)) {
+        store.addFriendRequest(state.deviceId, target)
+        const device = store.getDevice(state.deviceId) ?? {}
+        const profile = profiles.get(state.deviceId) ?? {}
+        pushToDevice(target, 'friend-request', {
+            fromDeviceId: state.deviceId,
+            fromName: profile.name ?? device.name ?? state.name ?? '修行者',
+            fromSeal: profile.seal ?? device.seal ?? null,
+            fromFriendCode: device.friend_code ?? null,
+            fromTitleM: profile.titleM ?? null,
+            fromTitleF: profile.titleF ?? null
+        })
+        log({ event: 'friend_request', from: maskId(state.deviceId), to: maskId(target) })
+    }
+    sendFriendRequestList(state.deviceId)
+}
+
+function onFriendRequestList(ws, state) {
+    if (!state.deviceId) return sendErr(ws, 'NOT_REGISTERED', '请先注册设备')
+    sendFriendRequestList(state.deviceId)
+}
+
+function onFriendRequestAccept(ws, state, payload) {
+    if (!state.deviceId) return sendErr(ws, 'NOT_REGISTERED', '请先注册设备')
+    const err = friendRequestActionError(payload)
+    if (err) return sendErr(ws, err, '参数不正确')
+    const fromId = payload.fromDeviceId
+    if (!store.hasFriendRequest(fromId, state.deviceId)) return sendErr(ws, 'FRIEND_REQUEST_NOT_FOUND', '好友申请不存在')
+    store.addFriendship(fromId, state.deviceId)
+    store.removeFriendRequest(fromId, state.deviceId)
     sendFriendList(state.deviceId)
-    sendFriendList(target)
-    log({ event: 'friend_add', a: maskId(state.deviceId), b: maskId(target) })
+    sendFriendList(fromId)
+    sendFriendRequestList(state.deviceId)
+    sendFriendRequestList(fromId)
+    log({ event: 'friend_request_accept', from: maskId(fromId), to: maskId(state.deviceId) })
+}
+
+function onFriendRequestReject(ws, state, payload) {
+    if (!state.deviceId) return sendErr(ws, 'NOT_REGISTERED', '请先注册设备')
+    const err = friendRequestActionError(payload)
+    if (err) return sendErr(ws, err, '参数不正确')
+    const fromId = payload.fromDeviceId
+    store.removeFriendRequest(fromId, state.deviceId)
+    sendFriendRequestList(state.deviceId)
+    sendFriendRequestList(fromId)
+    log({ event: 'friend_request_reject', from: maskId(fromId), to: maskId(state.deviceId) })
 }
 
 function onFriendRemove(ws, state, payload) {
@@ -325,10 +437,10 @@ function onFriendRemove(ws, state, payload) {
     const err = friendRemoveError(payload)
     if (err) return sendErr(ws, err, '参数不正确')
     const target = payload.deviceId
-    friendship.get(state.deviceId)?.delete(target)
-    friendship.get(target)?.delete(state.deviceId)
+    store.removeFriendship(state.deviceId, target)
     sendFriendList(state.deviceId)
     sendFriendList(target)
+    log({ event: 'friend_remove', a: maskId(state.deviceId), b: maskId(target) })
 }
 
 function onFriendList(ws, state) {
@@ -340,17 +452,19 @@ function onFriendInvite(ws, state, payload) {
     if (!state.deviceId) return sendErr(ws, 'NOT_REGISTERED', '请先注册设备')
     const err = friendInviteError(payload)
     if (err) return sendErr(ws, err, '邀请参数不正确')
+    const target = payload.toDeviceId
+    if (!store.listFriends(state.deviceId).includes(target)) return sendErr(ws, 'NOT_FRIEND', '对方还不是你的好友')
     const roomCode = payload.roomCode ?? state.roomCode
     if (!roomCode) return sendErr(ws, 'NOT_IN_ROOM', '你不在任何房间，无法邀请')
-    const target = payload.toDeviceId
-    let delivered = false
-    for (const [socket, other] of conns) {
-        if (other.deviceId === target && socket.readyState === 1) {
-            send(socket, 'friend-invite', { fromDeviceId: state.deviceId, fromName: state.name, roomCode })
-            delivered = true
-        }
-    }
+    const device = store.getDevice(state.deviceId) ?? {}
+    const delivered = pushToDevice(target, 'friend-invite', {
+        fromDeviceId: state.deviceId,
+        fromName: state.name,
+        fromFriendCode: device.friend_code ?? null,
+        roomCode
+    })
     if (!delivered) return sendErr(ws, 'FRIEND_OFFLINE', '对方不在线，暂时无法邀请')
+    log({ event: 'friend_invite', from: maskId(state.deviceId), to: maskId(target) })
 }
 
 function onChat(ws, state, payload) {
@@ -603,7 +717,14 @@ function onMessage(ws, state, data) {
         case 'share-offer':
             return onShareOffer(ws, state, msg.payload)
         case 'friend-add':
-            return onFriendAdd(ws, state, msg.payload)
+        case 'friend-request':
+            return onFriendRequest(ws, state, msg.payload)
+        case 'friend-request-list':
+            return onFriendRequestList(ws, state)
+        case 'friend-request-accept':
+            return onFriendRequestAccept(ws, state, msg.payload)
+        case 'friend-request-reject':
+            return onFriendRequestReject(ws, state, msg.payload)
         case 'friend-list':
             return onFriendList(ws, state)
         case 'friend-remove':
@@ -644,6 +765,18 @@ function onClose(ws, state) {
     if (count <= 1) ipConnections.delete(state.ip)
     else ipConnections.set(state.ip, count - 1)
     conns.delete(ws)
+    if (state.deviceId) {
+        let stillOnline = false
+        for (const [socket, other] of conns) {
+            if (other.deviceId === state.deviceId && socket.readyState === 1) {
+                stillOnline = true
+                break
+            }
+        }
+        if (!stillOnline) {
+            for (const [code, owner] of friendCodes) if (owner === state.deviceId) friendCodes.delete(code)
+        }
+    }
     if (!state.deviceId || !state.roomCode) return
     const code = state.roomCode
     const last = store.getPeerStates(code).find((r) => r.device_id === state.deviceId)

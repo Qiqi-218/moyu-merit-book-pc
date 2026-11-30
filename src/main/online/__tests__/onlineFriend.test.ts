@@ -62,7 +62,7 @@ async function healthReady(): Promise<void> {
     throw new Error('中继未就绪')
 }
 
-describe('好友系统：互加/列表/邀请', () => {
+describe('好友系统：申请/接受/列表/邀请', () => {
     beforeAll(async () => {
         server = spawn(process.execPath, ['server/relay/server.mjs'], {
             env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', TOKEN_SECRET: 'test-secret' },
@@ -75,35 +75,50 @@ describe('好友系统：互加/列表/邀请', () => {
         if (server) server.kill()
     })
 
-    it('好友码互加、双方列表更新、邀请入房', async () => {
+    it('修行号发起申请、接受后双向成为好友、邀请入房', async () => {
         const a = makeClient()
         const b = makeClient()
         a.client.connect(URL)
         await waitUntil(() => a.states.includes('connected'))
-        a.client.send('hello', { deviceId: 'fa', name: '甲', seal: 'sa', friendCode: 'FRIENDAA' })
+        a.client.send('hello', { deviceId: 'fa', name: '甲', seal: 'sa', friendCode: 'AAA222' })
         await waitFor(a.messages, (m) => m.type === 'welcome')
 
         b.client.connect(URL)
         await waitUntil(() => b.states.includes('connected'))
-        b.client.send('hello', { deviceId: 'fb', name: '乙', seal: 'sb', friendCode: 'FRIENDBB' })
+        b.client.send('hello', { deviceId: 'fb', name: '乙', seal: 'sb', friendCode: 'BBB333' })
         await waitFor(b.messages, (m) => m.type === 'welcome')
         console.log('[FRIEND-E2E] 双端注册 OK')
 
-        a.client.send('friend-add', { friendCode: 'FRIENDBB' })
-        const listA = await waitFor(a.messages, (m) => m.type === 'friend-list' && (m.payload.friends as Array<{ deviceId: string }>).some((f) => f.deviceId === 'fb'))
-        expect((listA.payload.friends as Array<{ deviceId: string; name: string }>).find((f) => f.deviceId === 'fb')?.name).toBe('乙')
-        await waitFor(b.messages, (m) => m.type === 'friend-list' && (m.payload.friends as Array<{ deviceId: string }>).some((f) => f.deviceId === 'fa'))
-        console.log('[FRIEND-E2E] 好友互加与双向列表 OK')
+        // 甲按修行号发起申请，乙收到 friend-request 事件
+        const requestAtB = waitFor(b.messages, (m) => m.type === 'friend-request' && m.payload.fromDeviceId === 'fa')
+        a.client.send('friend-add', { friendCode: 'BBB333' })
+        const request = await requestAtB
+        expect(request.payload.fromName).toBe('甲')
+        expect(request.payload.fromFriendCode).toBe('AAA222')
+        console.log('[FRIEND-E2E] 修行号申请送达 OK')
 
+        // 乙接受后，双方好友列表互相出现，且含 online / friendCode
+        const listA = waitFor(a.messages, (m) => m.type === 'friend-list' && (m.payload.friends as Array<{ deviceId: string }>).some((f) => f.deviceId === 'fb'))
+        const listB = waitFor(b.messages, (m) => m.type === 'friend-list' && (m.payload.friends as Array<{ deviceId: string }>).some((f) => f.deviceId === 'fa'))
+        b.client.send('friend-request-accept', { fromDeviceId: 'fa' })
+        const listAPayload = (await listA).payload.friends as Array<{ deviceId: string; name: string; friendCode: string; online: boolean }>
+        const friendB = listAPayload.find((f) => f.deviceId === 'fb')
+        expect(friendB?.name).toBe('乙')
+        expect(friendB?.friendCode).toBe('BBB333')
+        expect(friendB?.online).toBe(true)
+        await listB
+        console.log('[FRIEND-E2E] 申请接受后双向好友列表 OK')
+
+        // 好友邀请入房
         a.client.send('room-create', {})
         const roster = await waitFor(a.messages, (m) => m.type === 'roster' && Boolean(m.payload.roomCode))
         const roomCode = String(roster.payload.roomCode)
-
         const inviteAtB = waitFor(b.messages, (m) => m.type === 'friend-invite' && m.payload.roomCode === roomCode)
         a.client.send('friend-invite', { toDeviceId: 'fb', roomCode })
         const invite = await inviteAtB
         expect(invite.payload.fromDeviceId).toBe('fa')
         expect(invite.payload.fromName).toBe('甲')
+        expect(invite.payload.fromFriendCode).toBe('AAA222')
         console.log('[FRIEND-E2E] 好友邀请入房 OK')
 
         a.client.disconnect()

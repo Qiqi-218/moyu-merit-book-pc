@@ -94,6 +94,10 @@ import type {
     OnlineFriendRemoveInput,
     OnlineFriendInviteInput,
     OnlineFriendInvite,
+    OnlineFriendRequestList,
+
+    OnlineFriendActionInput,
+    OnlineFriendRequestEvent,
     OnlineChatMessage,
     OnlineAnnounce,
     OnlineHostChanged,
@@ -223,6 +227,9 @@ export const IPC = {
     onlineSnapshot: 'moyu:online:snapshot',
     onlineFriendList: 'moyu:online:friend-list',
     onlineFriendAdd: 'moyu:online:friend-add',
+    onlineFriendRequests: 'moyu:online:friend-requests',
+    onlineFriendAccept: 'moyu:online:friend-accept',
+    onlineFriendReject: 'moyu:online:friend-reject',
     onlineFriendRemove: 'moyu:online:friend-remove',
     onlineFriendInvite: 'moyu:online:friend-invite',
     onlineChat: 'moyu:online:chat',
@@ -256,6 +263,8 @@ export const EVENT_CHANNELS = {
     onlineDissolved: 'moyu:event:online-dissolved',
     onlineError: 'moyu:event:online-error',
     onlineFriends: 'moyu:event:online-friends',
+    onlineFriendRequest: 'moyu:event:online-friend-request',
+    onlineFriendRequestsChanged: 'moyu:event:online-friend-requests-changed',
     onlineFriendInvite: 'moyu:event:online-friend-invite',
     onlineChat: 'moyu:event:online-chat',
     onlineAnnounce: 'moyu:event:online-announce',
@@ -384,6 +393,9 @@ export interface ChannelMap {
     [IPC.onlineSnapshot]: { req: void; res: OnlineSnapshot }
     [IPC.onlineFriendList]: { req: void; res: OnlineFriendList }
     [IPC.onlineFriendAdd]: { req: OnlineFriendAddInput; res: OnlineFriendList }
+    [IPC.onlineFriendRequests]: { req: void; res: OnlineFriendRequestList }
+    [IPC.onlineFriendAccept]: { req: OnlineFriendActionInput; res: OnlineFriendRequestList }
+    [IPC.onlineFriendReject]: { req: OnlineFriendActionInput; res: OnlineFriendRequestList }
     [IPC.onlineFriendRemove]: { req: OnlineFriendRemoveInput; res: OnlineFriendList }
     [IPC.onlineFriendInvite]: { req: OnlineFriendInviteInput; res: void }
     [IPC.onlineChat]: { req: OnlineChatInput; res: void }
@@ -524,6 +536,9 @@ export interface MoyuApi {
         snapshot(): Promise<Result<OnlineSnapshot>>
         friendList(): Promise<Result<OnlineFriendList>>
         friendAdd(input: OnlineFriendAddInput): Promise<Result<OnlineFriendList>>
+        friendRequests(): Promise<Result<OnlineFriendRequestList>>
+        friendAccept(input: OnlineFriendActionInput): Promise<Result<OnlineFriendRequestList>>
+        friendReject(input: OnlineFriendActionInput): Promise<Result<OnlineFriendRequestList>>
         friendRemove(input: OnlineFriendRemoveInput): Promise<Result<OnlineFriendList>>
         friendInvite(input: OnlineFriendInviteInput): Promise<Result<void>>
         chat(input: OnlineChatInput): Promise<Result<void>>
@@ -555,6 +570,8 @@ export interface MoyuApi {
         onlineDissolved(cb: (payload: { roomCode: string; reason: string }) => void): () => void
         onlineError(cb: (payload: { code: string; message: string }) => void): () => void
         onlineFriends(cb: (payload: OnlineFriendList) => void): () => void
+        onlineFriendRequest(cb: (payload: OnlineFriendRequestEvent) => void): () => void
+        onlineFriendRequestsChanged(cb: (payload: OnlineFriendRequestList) => void): () => void
         onlineFriendInvite(cb: (payload: OnlineFriendInvite) => void): () => void
         onlineChat(cb: (payload: OnlineChatMessage) => void): () => void
         onlineAnnounce(cb: (payload: OnlineAnnounce) => void): () => void
@@ -572,4 +589,4 @@ export interface MoyuApi {
     }
 }
 
-export const MOYU_API_METHOD_COUNT = 104
+export const MOYU_API_METHOD_COUNT = 107

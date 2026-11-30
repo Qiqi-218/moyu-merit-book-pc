@@ -42,6 +42,15 @@ function num(value: Record<string, unknown>, key: string, min: number, max: numb
     return null
 }
 
+// 修行号：6 位大小写字母或数字（统一大写后校验）
+function friendCode(value: Record<string, unknown>, key: string): string | null {
+    const field = value[key]
+    if (field === undefined || field === null) return `缺少字段 ${key}`
+    if (typeof field !== 'string') return `字段 ${key} 需要是文字`
+    if (!/^[A-Z0-9]{6}$/.test(field.trim().toUpperCase())) return `字段 ${key} 需为 6 位字母或数字`
+    return null
+}
+
 function bool(value: Record<string, unknown>, key: string, optional = false): string | null {
     const field = value[key]
     if (field === undefined) return optional ? null : `缺少字段 ${key}`
@@ -328,7 +337,10 @@ export const GUARD_VALIDATORS: Record<InvokeChannel, Validator> = {
     [IPC.onlineSendState]: object(() => null),
     [IPC.onlineShareCard]: object((value) => str(value, 'verdictText', 1, 500)),
     [IPC.onlineFriendList]: noArg,
-    [IPC.onlineFriendAdd]: object((value) => str(value, 'friendCode', 1, 32)),
+    [IPC.onlineFriendAdd]: object((value) => friendCode(value, 'friendCode')),
+    [IPC.onlineFriendRequests]: noArg,
+    [IPC.onlineFriendAccept]: object((value) => str(value, 'fromDeviceId', 1, 128)),
+    [IPC.onlineFriendReject]: object((value) => str(value, 'fromDeviceId', 1, 128)),
     [IPC.onlineFriendRemove]: object((value) => str(value, 'deviceId', 1, 128)),
     [IPC.onlineFriendInvite]: object((value) => firstError(str(value, 'toDeviceId', 1, 128), value.roomCode === undefined ? null : str(value, 'roomCode', 6, 8, true))),
     [IPC.onlineChat]: object((value) => str(value, 'text', 1, 500)),
