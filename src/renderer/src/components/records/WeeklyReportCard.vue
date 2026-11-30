@@ -186,6 +186,19 @@ onMounted(() => {
   gap: var(--sp-2);
 }
 
+@media (max-width: 768px) {
+  .weekly-card__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .weekly-card__stat {
+    min-height: 72px;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
 .weekly-card__stat {
   display: flex;
   flex-direction: column;

@@ -72,6 +72,11 @@
   --header-h: 64px;
   --content-max: 1160px;
   --content-pad: 40px;
+  --content-pad-md: 32px;
+  --content-pad-sm: 16px;
+  --gutter: 24px;
+  --gutter-tight: 16px;
+  --touch-min: 44px;
 }
 
 [data-font-size="large"] {

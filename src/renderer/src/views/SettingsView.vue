@@ -320,31 +320,33 @@ onMounted(() => {
           </div>
         </SectionCard>
 
-        <SectionCard title="桌面行为">
-          <div class="switch-row">
-            <div><span class="switch-row__label">关闭窗口时最小化到托盘</span><span class="switch-row__desc">关闭后再次点击图标可回来</span></div>
-            <button type="button" class="switch" role="switch" :aria-checked="boolValue('closeToTray')" @click="patch({ closeToTray: !boolValue('closeToTray') })">
-              <span :class="{ 'switch__dot--on': boolValue('closeToTray') }" class="switch__dot" />
-            </button>
-          </div>
-          <div class="switch-row">
-            <div><span class="switch-row__label">开机自启</span><span class="switch-row__desc">随系统登录启动</span></div>
-            <button type="button" class="switch" role="switch" :aria-checked="boolValue('launchAtLogin')" @click="patch({ launchAtLogin: !boolValue('launchAtLogin') })">
-              <span :class="{ 'switch__dot--on': boolValue('launchAtLogin') }" class="switch__dot" />
-            </button>
-          </div>
-          <div class="switch-row">
-            <div><span class="switch-row__label">迷你计时器置顶</span><span class="switch-row__desc">小窗始终浮在其他窗口上方</span></div>
-            <button type="button" class="switch" role="switch" :aria-checked="boolValue('miniTimerOnTop')" @click="patch({ miniTimerOnTop: !boolValue('miniTimerOnTop') })">
-              <span :class="{ 'switch__dot--on': boolValue('miniTimerOnTop') }" class="switch__dot" />
-            </button>
-          </div>
-          <div class="switch-row">
-            <div><span class="switch-row__label">全局快捷键</span><span class="switch-row__desc">Ctrl+Shift+T 计时 · Ctrl+Shift+S 速记</span></div>
-            <button type="button" class="switch" role="switch" :aria-checked="boolValue('globalShortcuts')" @click="patch({ globalShortcuts: !boolValue('globalShortcuts') })">
-              <span :class="{ 'switch__dot--on': boolValue('globalShortcuts') }" class="switch__dot" />
-            </button>
-          </div>
+        <SectionCard :title="isWeb ? '提醒' : '桌面行为'" :subtitle="isWeb ? '到点温和提醒回顾与结算，可随时关闭' : ''">
+          <template v-if="!isWeb">
+            <div class="switch-row">
+              <div><span class="switch-row__label">关闭窗口时最小化到托盘</span><span class="switch-row__desc">关闭后再次点击图标可回来</span></div>
+              <button type="button" class="switch" role="switch" :aria-checked="boolValue('closeToTray')" @click="patch({ closeToTray: !boolValue('closeToTray') })">
+                <span :class="{ 'switch__dot--on': boolValue('closeToTray') }" class="switch__dot" />
+              </button>
+            </div>
+            <div class="switch-row">
+              <div><span class="switch-row__label">开机自启</span><span class="switch-row__desc">随系统登录启动</span></div>
+              <button type="button" class="switch" role="switch" :aria-checked="boolValue('launchAtLogin')" @click="patch({ launchAtLogin: !boolValue('launchAtLogin') })">
+                <span :class="{ 'switch__dot--on': boolValue('launchAtLogin') }" class="switch__dot" />
+              </button>
+            </div>
+            <div class="switch-row">
+              <div><span class="switch-row__label">迷你计时器置顶</span><span class="switch-row__desc">小窗始终浮在其他窗口上方</span></div>
+              <button type="button" class="switch" role="switch" :aria-checked="boolValue('miniTimerOnTop')" @click="patch({ miniTimerOnTop: !boolValue('miniTimerOnTop') })">
+                <span :class="{ 'switch__dot--on': boolValue('miniTimerOnTop') }" class="switch__dot" />
+              </button>
+            </div>
+            <div class="switch-row">
+              <div><span class="switch-row__label">全局快捷键</span><span class="switch-row__desc">Ctrl+Shift+T 计时 · Ctrl+Shift+S 速记</span></div>
+              <button type="button" class="switch" role="switch" :aria-checked="boolValue('globalShortcuts')" @click="patch({ globalShortcuts: !boolValue('globalShortcuts') })">
+                <span :class="{ 'switch__dot--on': boolValue('globalShortcuts') }" class="switch__dot" />
+              </button>
+            </div>
+          </template>
           <div class="switch-row">
             <div><span class="switch-row__label">回顾提醒</span><span class="switch-row__desc">到点温和提醒回顾与结算，可随时关闭</span></div>
             <button type="button" class="switch" role="switch" :aria-checked="boolValue('reminderEnabled')" @click="patch({ reminderEnabled: !boolValue('reminderEnabled') })">
@@ -385,10 +387,10 @@ onMounted(() => {
         <SectionCard title="数据" subtitle="所有数据仅存本机">
           <div class="settings-actions">
             <AppButton v-if="!isWeb" size="sm" variant="secondary" @click="openDataDir">打开数据目录</AppButton>
-            <AppButton size="sm" variant="secondary" @click="createBackup">立即备份</AppButton>
-            <AppButton size="sm" variant="secondary" @click="restoreBackup">从备份恢复</AppButton>
-            <AppButton size="sm" variant="secondary" @click="exportJson">导出 JSON</AppButton>
-            <AppButton size="sm" variant="secondary" @click="importJson">导入 JSON</AppButton>
+            <AppButton v-if="!isWeb" size="sm" variant="secondary" @click="createBackup">立即备份</AppButton>
+            <AppButton v-if="!isWeb" size="sm" variant="secondary" @click="restoreBackup">从备份恢复</AppButton>
+            <AppButton v-if="!isWeb" size="sm" variant="secondary" @click="exportJson">导出 JSON</AppButton>
+            <AppButton v-if="!isWeb" size="sm" variant="secondary" @click="importJson">导入 JSON</AppButton>
             <AppButton size="sm" variant="ghost" @click="clearDemoOpen = true">清除示例数据</AppButton>
             <AppButton size="sm" variant="danger" @click="clearAllOpen = true">清除全部数据</AppButton>
           </div>
@@ -522,6 +524,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
+  min-height: var(--touch-min);
   padding: var(--sp-2) 0;
   border-top: 1px solid var(--line-soft);
 }
@@ -539,6 +542,8 @@ onMounted(() => {
 }
 
 .switch {
+  position: relative;
+  flex: 0 0 auto;
   width: 40px;
   height: 22px;
   border-radius: var(--r-pill);
@@ -547,6 +552,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   transition: background var(--t-fast) var(--ease);
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -11px -2px;
 }
 
 .switch[aria-checked="true"] {

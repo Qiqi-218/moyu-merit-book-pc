@@ -170,13 +170,57 @@ ul {
 .two-col {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--sp-5);
-    align-items: start;
+    gap: var(--gutter);
+    align-items: stretch;
 }
 
-@media (max-width: 1279px) {
+/* 统一内容容器：所有页面（含情绪日记、修行房）必须套用，禁止页面自建宽度 */
+.page-content {
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--sp-4) var(--content-pad) var(--sp-8);
+}
+
+.page-content--narrow {
+    max-width: 960px;
+}
+
+.page-content--form {
+    max-width: 720px;
+}
+
+.page-content--diary {
+    max-width: 760px;
+}
+
+/* 中屏：双列收为单列，左右内边距收窄 */
+@media (max-width: 1199px) {
+    .page-content {
+        padding-left: var(--content-pad-md);
+        padding-right: var(--content-pad-md);
+    }
+
     .two-col {
         grid-template-columns: minmax(0, 1fr);
+        gap: var(--gutter);
+    }
+}
+
+/* 移动端：更紧凑的内边距，栅格保持单列 */
+@media (max-width: 768px) {
+    .page-content {
+        padding: var(--sp-3) var(--content-pad-sm) var(--sp-7);
+    }
+
+    .two-col {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--gutter);
+    }
+
+    .page-content input,
+    .page-content select,
+    .page-content textarea {
+        min-height: var(--touch-min);
     }
 }
 
@@ -197,4 +241,21 @@ ul {
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-3);
+}
+
+/* 卡片统一弹性列布局，便于同排等高与头部/底部对齐 */
+.section-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.two-col .section-card {
+    height: 100%;
+}
+
+/* 空态高度收敛，避免整屏留白（卡片控制在约 320–380） */
+.page-content .empty {
+    min-height: 300px;
+    justify-content: center;
+    max-height: 380px;
 }

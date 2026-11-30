@@ -28,14 +28,14 @@ withDefaults(defineProps<{ title?: string; subtitle?: string }>(), { title: '', 
 
 .section-card__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--sp-3);
 }
 
 .section-card__sub {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: var(--fs-note);
   color: var(--muted);
 }

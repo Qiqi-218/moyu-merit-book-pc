@@ -18,6 +18,7 @@ export const useUiStore = defineStore('ui', {
         guideOpen: false,
         quickNoteOpen: false,
         reminderOpen: false,
+        navOpen: false,
         errorBanner: ''
     }),
     actions: {
@@ -58,6 +59,15 @@ export const useUiStore = defineStore('ui', {
         },
         closeReminder(): void {
             this.reminderOpen = false
+        },
+        openNav(): void {
+            this.navOpen = true
+        },
+        closeNav(): void {
+            this.navOpen = false
+        },
+        toggleNav(): void {
+            this.navOpen = !this.navOpen
         },
         setError(message: string): void {
             this.errorBanner = message

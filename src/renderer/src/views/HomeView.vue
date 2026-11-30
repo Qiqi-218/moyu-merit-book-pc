@@ -113,7 +113,7 @@ onMounted(async () => {
 
 <template>
   <div>
-    <PageHeader title="摸鱼功德簿" subtitle="修身 · 今日修行，自在随心">
+    <PageHeader title="修身" subtitle="今日修行，自在随心">
       <template #actions>
         <span class="home__date">{{ dateText }}</span>
         <AppButton variant="ghost" size="sm" @click="ui.openQuickNote()">速记</AppButton>
@@ -125,6 +125,7 @@ onMounted(async () => {
       <section class="hero">
         <div class="hero__art"><FarMountainSvg height="220px" /></div>
         <div class="hero__text">
+          <p class="hero__brand">摸鱼功德簿 · MOYU MERIT BOOK</p>
           <p class="hero__greeting">{{ greeting }}</p>
           <h2 class="hero__quote serif">心随境转是凡夫，境随心转是圣贤</h2>
           <p class="hero__meta">今日课业 {{ completedCount }} / {{ totalCount }} 已了</p>
@@ -346,10 +347,18 @@ onMounted(async () => {
 }
 
 .home__grid {
-  align-items: start;
+  align-items: stretch;
+}
+
+.home__grid > aside {
+  height: 100%;
 }
 
 .home__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
   font-size: var(--fs-note);
   color: var(--green-deep);
 }
@@ -608,5 +617,44 @@ onMounted(async () => {
 .detail__row strong {
   color: var(--ink);
   font-weight: 500;
+}
+
+.hero__brand {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  margin-bottom: var(--sp-1);
+}
+
+@media (max-width: 768px) {
+  .hero {
+    height: auto;
+    min-height: 180px;
+    margin-bottom: var(--sp-4);
+  }
+
+  .hero__text {
+    padding: var(--sp-4) var(--sp-4) var(--sp-6);
+    max-width: none;
+  }
+
+  .hero__quote {
+    font-size: 22px;
+    line-height: 1.5;
+  }
+
+  .hero__seal {
+    right: var(--sp-3);
+    bottom: var(--sp-3);
+  }
+
+  .hero__seal :deep(svg) {
+    width: 44px;
+    height: 44px;
+  }
+
+  .home__shortcut {
+    display: none;
+  }
 }
 </style>

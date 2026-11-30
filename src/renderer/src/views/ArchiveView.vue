@@ -11,10 +11,12 @@ import { useAppStore } from '@/stores/app'
 import { useUiStore } from '@/stores/ui'
 import type { DailyDetail, DailyArchiveCard, PeriodCard } from '@shared/types/dto'
 import { formatShortCN, parseDateParts, weekdayShort } from '@shared/dateUtils'
+import { isWebPlatform } from '@/utils/platform'
 
 const records = useRecordsStore()
 const app = useAppStore()
 const ui = useUiStore()
+const isWeb = isWebPlatform()
 
 const tab = ref('daily')
 const dailyPage = ref(1)
@@ -137,13 +139,15 @@ onMounted(async () => {
   <div>
     <PageHeader title="修行归档" subtitle="日、周、月，都是走过的路" back>
       <template #actions>
-        <AppButton variant="secondary" size="sm" @click="exportJson">导出 JSON</AppButton>
-        <AppButton variant="secondary" size="sm" @click="createBackup">完整备份</AppButton>
-        <AppButton variant="ghost" size="sm" @click="restoreBackup">恢复备份</AppButton>
+        <template v-if="!isWeb">
+          <AppButton variant="secondary" size="sm" @click="exportJson">导出 JSON</AppButton>
+          <AppButton variant="secondary" size="sm" @click="createBackup">完整备份</AppButton>
+          <AppButton variant="ghost" size="sm" @click="restoreBackup">恢复备份</AppButton>
+        </template>
       </template>
     </PageHeader>
 
-    <div class="page-content">
+    <div class="page-content archive-content">
       <div class="archive-tabs">
         <Segmented :model-value="tab" :options="tabOptions" aria-label="归档类型" @update:model-value="onTab" />
       </div>
@@ -276,6 +280,28 @@ onMounted(async () => {
 .archive-tabs,
 .archive-subtabs {
   margin-bottom: var(--sp-3);
+}
+
+/* 内容不满一屏时垂直居中，避免空态下方大面积空白 */
+.archive-content {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--titlebar-h) - var(--header-h));
+}
+
+.archive-content > .archive-tabs {
+  flex: 0 0 auto;
+}
+
+.archive-content > div:has(.empty) {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.archive-content > div:has(.empty) > .section-card {
+  width: 100%;
 }
 
 .archive-subtabs {

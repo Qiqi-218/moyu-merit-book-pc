@@ -7,8 +7,6 @@ const insights = useInsightsStore()
 const currentYear = new Date().getFullYear()
 const year = ref(currentYear)
 
-const LEVEL_GAP = 12
-
 const cells = computed(() => insights.heatmap?.cells ?? [])
 const firstWeekday = computed(() => (cells.value.length > 0 ? weekdayIndex(cells.value[0].date) : 0))
 
@@ -22,19 +20,13 @@ const layout = computed(() => {
     if (ratio >= 0.25) return 2
     return 1
   }
-  return cells.value.map((cell, index) => ({
+  return cells.value.map((cell) => ({
     ...cell,
-    x: Math.floor((index + firstWeekday.value) / 7) * LEVEL_GAP,
-    y: weekdayIndex(cell.date) * LEVEL_GAP,
     level: levelOf(cell.total)
   }))
 })
 
-const chartWidth = computed(() => {
-  const columns = layout.value.length > 0 ? Math.max(...layout.value.map((item) => item.x)) : 0
-  return columns + 10
-})
-const chartHeight = 7 * LEVEL_GAP - 2
+const weeks = computed(() => Math.max(1, Math.ceil((cells.value.length + firstWeekday.value) / 7)))
 
 const milestones = computed(() => {
   const data = insights.heatmap
@@ -77,23 +69,24 @@ onMounted(load)
 
     <div class="heat__body">
       <div class="heat__chart-wrap">
-        <svg :viewBox="`0 0 ${chartWidth} ${chartHeight}`" class="heat__chart" role="img" :aria-label="`${year} 年每日修行热力图`">
-          <rect
+        <div
+          class="heat__grid"
+          role="img"
+          :aria-label="`${year} 年每日修行热力图`"
+          :style="{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, maxWidth: `${weeks * 14 + (weeks - 1) * 3}px` }"
+        >
+          <span v-for="n in firstWeekday" :key="`pad-${n}`" class="heat__cell heat__cell--blank" aria-hidden="true" />
+          <span
             v-for="cell in layout"
             :key="cell.date"
-            :x="cell.x"
-            :y="cell.y"
-            width="9"
-            height="9"
-            rx="2"
-            :class="['heat__cell', `heat__cell--${cell.level}`]"
-          >
-            <title>{{ cell.date }} · 正念 {{ cell.mindfulness }} · 逍遥 {{ cell.freedom }}</title>
-          </rect>
-        </svg>
+            class="heat__cell"
+            :class="`heat__cell--${cell.level}`"
+            :title="`${cell.date} · 正念 ${cell.mindfulness} · 逍遥 ${cell.freedom}`"
+          />
+        </div>
       </div>
 
-      <div class="heat__legend">
+      <div class="heat__legend" :style="{ maxWidth: `${weeks * 14 + (weeks - 1) * 3}px` }">
         <span>少</span>
         <i class="heat__swatch heat__swatch--0" />
         <i class="heat__swatch heat__swatch--1" />
@@ -156,11 +149,14 @@ onMounted(load)
 }
 
 .heat__nav {
-  width: 26px;
-  height: 26px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   color: var(--green-deep);
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1;
   transition: background var(--t-fast) var(--ease);
 }
@@ -194,34 +190,45 @@ onMounted(load)
   overflow-x: auto;
 }
 
-.heat__chart {
+.heat__grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  gap: 3px;
   width: 100%;
-  min-width: 620px;
-  height: 84px;
+  max-width: 900px;
+  min-width: 560px;
+  margin: 0 auto;
 }
 
 .heat__cell {
-  fill: var(--line-soft);
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--line-soft);
+}
+
+.heat__cell--blank {
+  background: transparent;
 }
 
 .heat__cell--0 {
-  fill: var(--line-soft);
+  background: var(--line-soft);
 }
 
 .heat__cell--1 {
-  fill: var(--green-soft);
+  background: var(--green-soft);
 }
 
 .heat__cell--2 {
-  fill: var(--green-line);
+  background: var(--green-line);
 }
 
 .heat__cell--3 {
-  fill: var(--green);
+  background: var(--green);
 }
 
 .heat__cell--4 {
-  fill: var(--green-deep);
+  background: var(--green-deep);
 }
 
 .heat__legend {
@@ -229,15 +236,18 @@ onMounted(load)
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
   font-size: var(--fs-micro);
   color: var(--muted-2);
 }
 
 .heat__legend i {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
 }
 
 .heat__swatch--0 {

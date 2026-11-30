@@ -12,11 +12,13 @@ import { useAppStore } from '@/stores/app'
 import { useRecordsStore } from '@/stores/records'
 import { useUiStore } from '@/stores/ui'
 import { formatDateCN } from '@shared/dateUtils'
+import { isWebPlatform } from '@/utils/platform'
 
 const router = useRouter()
 const app = useAppStore()
 const records = useRecordsStore()
 const ui = useUiStore()
+const isWeb = isWebPlatform()
 const polished = ref(false)
 
 const businessDate = computed(() => app.today?.businessDate ?? new Date().toISOString().slice(0, 10))
@@ -69,7 +71,7 @@ onMounted(async () => {
     <PageHeader title="卷宗" subtitle="回顾走过的路，看见成长的自己">
       <template #actions>
         <AppButton variant="ghost" size="sm" :loading="records.settling" @click="settle">每日结算</AppButton>
-        <AppButton variant="secondary" size="sm" @click="exportJson">导出</AppButton>
+        <AppButton v-if="!isWeb" variant="secondary" size="sm" @click="exportJson">导出</AppButton>
       </template>
     </PageHeader>
 
@@ -122,7 +124,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <aside class="stack">
+        <aside class="stack records-side">
           <SectionCard title="今日判词" subtitle="本地规则引擎生成">
             <template #actions>
               <Badge :variant="verdict?.status === 'empty' ? 'muted' : 'green'">{{ verdictStatus }}</Badge>
@@ -149,7 +151,20 @@ onMounted(async () => {
 
 <style scoped>
 .records-grid {
-  align-items: start;
+  align-items: stretch;
+}
+
+.records-side {
+  height: 100%;
+  gap: var(--gutter);
+}
+
+.records-side .section-card {
+  flex: 1 1 auto;
+}
+
+.records-side .records-verdict {
+  flex: 1 1 auto;
 }
 
 .spark-legend {
@@ -180,6 +195,25 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--sp-2);
+}
+
+@media (max-width: 1199px) {
+  .records-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .records-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .records-stat {
+    min-height: 72px;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
 }
 
 .records-stat {

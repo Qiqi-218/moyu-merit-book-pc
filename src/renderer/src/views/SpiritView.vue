@@ -289,6 +289,29 @@ onMounted(async () => {
   gap: var(--sp-1);
 }
 
+.spirit__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 1199px) {
+  .title-cards,
+  .badge-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .title-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .badge-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .mini-badge {
   display: flex;
   flex-direction: column;

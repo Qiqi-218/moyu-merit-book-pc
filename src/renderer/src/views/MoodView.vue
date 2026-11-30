@@ -68,14 +68,15 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mood-view">
+  <div>
     <PageHeader title="情绪日记" subtitle="记录情绪，也看见自己的节奏">
       <template #actions>
         <AppButton size="sm" @click="writeDiary">记一笔</AppButton>
       </template>
     </PageHeader>
 
-    <div class="mood-grid">
+    <div class="page-content mood-view">
+      <div class="mood-grid">
       <SectionCard title="近 30 天情绪强度" subtitle="柱越高，那天的情绪越浓">
         <template #actions>
           <span class="mood-meta" v-if="report">
@@ -145,6 +146,7 @@ onMounted(() => {
       </div>
       <EmptyState v-else title="还没有情绪日记" desc="点右上角「记一笔」，写下此刻的心情。" />
     </SectionCard>
+    </div>
   </div>
 </template>
 
@@ -152,13 +154,13 @@ onMounted(() => {
 .mood-view {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--gutter);
 }
 
 .mood-grid {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
-  gap: var(--sp-4);
+  gap: var(--gutter);
 }
 
 .mood-meta {
@@ -351,7 +353,7 @@ onMounted(() => {
   color: var(--muted);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1199px) {
   .mood-grid {
     grid-template-columns: 1fr;
   }

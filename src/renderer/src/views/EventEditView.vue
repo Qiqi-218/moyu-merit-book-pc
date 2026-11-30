@@ -413,10 +413,15 @@ onBeforeRouteLeave(() => {
 }
 
 .edit__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-header);
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) 0;
+  background: linear-gradient(180deg, transparent, var(--bg) 32%);
 }
 
 .edit__spacer {

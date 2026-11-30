@@ -43,6 +43,20 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => route.fullPath,
+  () => {
+    if (ui.navOpen) ui.closeNav()
+  }
+)
+
+watch(
+  () => ui.navOpen,
+  (open) => {
+    document.body.style.overflow = open ? 'hidden' : ''
+  }
+)
+
 async function hydrateToday(): Promise<void> {
   await app.refresh()
   if (app.today) today.hydrate(app.today)
@@ -81,6 +95,10 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.key === 'Escape') {
+    if (ui.navOpen) {
+      ui.closeNav()
+      return
+    }
     if (ui.commandOpen) ui.closeCommand()
     return
   }
@@ -197,6 +215,8 @@ onUnmounted(() => {
   for (const cleanup of cleanups) cleanup()
   cleanups.length = 0
   window.removeEventListener('keydown', onKeydown)
+  if (ui.navOpen) ui.closeNav()
+  document.body.style.overflow = ''
 })
 </script>
 
@@ -204,7 +224,8 @@ onUnmounted(() => {
   <div class="app-shell">
     <TitleBar />
     <div class="app-body">
-      <SideBar v-if="!bare" />
+      <SideBar v-if="!bare" :class="{ 'sidebar--open': ui.navOpen }" />
+      <div v-if="!bare && ui.navOpen" class="nav-mask" @click="ui.closeNav()" />
       <main class="main-area" aria-label="主内容区">
         <RouterView />
       </main>
@@ -224,25 +245,6 @@ onUnmounted(() => {
   </div>
 </template>
 
-<style>
-.page-content {
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: var(--sp-4) var(--content-pad) var(--sp-8);
-}
-
-.page-content--narrow {
-  max-width: 960px;
-}
-
-.page-content--form {
-  max-width: 720px;
-}
-
-.page-content--diary {
-  max-width: 760px;
-}
-</style>
 
 <style scoped>
 .app-shell {
@@ -263,6 +265,13 @@ onUnmounted(() => {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.nav-mask {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--overlay);
 }
 
 .error-banner {

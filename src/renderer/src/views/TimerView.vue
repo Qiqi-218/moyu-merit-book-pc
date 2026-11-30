@@ -611,7 +611,11 @@ onUnmounted(() => {
 }
 
 .timer__ambient-btn {
-  padding: 5px 11px;
+  min-height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--r-pill);
   font-size: var(--fs-note);
   color: var(--muted);

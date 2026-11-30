@@ -401,7 +401,8 @@ onUnmounted(() => {
 
 .mind__tip {
   margin-top: var(--sp-3);
-  font-size: var(--fs-micro);
+  font-size: var(--fs-note);
+  line-height: 20px;
   color: var(--muted-2);
   text-align: center;
 }

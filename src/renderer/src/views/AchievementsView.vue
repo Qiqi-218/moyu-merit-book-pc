@@ -36,10 +36,9 @@ const items = computed(() => {
     .sort((a, b) => a.sort - b.sort)
 })
 
-const currentTitles = computed<TitleLevelState[]>(() => {
+
+const allTitles = computed<TitleLevelState[]>(() => {
   if (!titles.value) return []
-  if (line.value === 'mindfulness') return [titles.value.mindfulness]
-  if (line.value === 'freedom') return [titles.value.freedom]
   return [titles.value.mindfulness, titles.value.freedom]
 })
 
@@ -109,13 +108,18 @@ onMounted(async () => {
 
     <div class="page-content">
       <div class="ach-summary">
-        <SectionCard v-for="title in currentTitles" :key="title.line" :title="title.line === 'mindfulness' ? '正念当前境界' : '逍遥当前境界'">
-          <div class="ach-current">
-            <span class="ach-current__name serif">{{ title.name }}</span>
-            <span class="ach-current__score">{{ title.score }} 分</span>
+        <SectionCard title="当前境界" subtitle="正念与逍遥，各自攀登">
+          <div class="ach-summary__rows">
+            <div v-for="title in allTitles" :key="title.line" class="ach-summary__row">
+              <div class="ach-current">
+                <span class="ach-current__line">{{ title.line === 'mindfulness' ? '正念' : '逍遥' }}</span>
+                <span class="ach-current__name serif">{{ title.name }}</span>
+                <span class="ach-current__score">{{ title.score }} 分</span>
+              </div>
+              <ProgressBar :value="title.progress" :color="title.line === 'mindfulness' ? 'green' : 'gold'" />
+              <p class="ach-current__next">{{ title.maxed ? '已臻化境' : `距「${title.nextName}」还需 ${(title.nextThreshold ?? 0) - title.score} 分` }}</p>
+            </div>
           </div>
-          <ProgressBar :value="title.progress" :color="title.line === 'mindfulness' ? 'green' : 'gold'" />
-          <p class="ach-current__next">{{ title.maxed ? '已臻化境' : `距「${title.nextName}」还需 ${(title.nextThreshold ?? 0) - title.score} 分` }}</p>
         </SectionCard>
       </div>
 
@@ -182,17 +186,31 @@ onMounted(async () => {
 
 <style scoped>
 .ach-summary {
+  margin-bottom: var(--gutter);
+}
+
+.ach-summary__rows {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-3);
+  gap: var(--gutter);
+}
+
+.ach-summary__row {
+  display: flex;
+  flex-direction: column;
 }
 
 .ach-current {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-2);
+}
+
+.ach-current__line {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+  letter-spacing: 0.1em;
 }
 
 .ach-current__name {
@@ -202,6 +220,7 @@ onMounted(async () => {
 }
 
 .ach-current__score {
+  margin-left: auto;
   font-size: var(--fs-micro);
   color: var(--muted);
 }
@@ -316,13 +335,19 @@ onMounted(async () => {
 
 .ach-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-2);
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 1200px) {
   .ach-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .ach-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -389,9 +414,9 @@ onMounted(async () => {
   margin-top: var(--sp-3);
 }
 
-@media (max-width: 640px) {
-  .ach-summary {
-    grid-template-columns: 1fr;
+@media (max-width: 768px) {
+  .ach-summary__rows {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

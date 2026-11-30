@@ -238,12 +238,14 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="room-view">
+    <div>
         <PageHeader title="修行房" subtitle="和几位好友，各修各的，也彼此照见">
             <template #actions>
                 <AppButton v-if="connected" variant="ghost" size="sm" @click="disconnectRelay">断开联机</AppButton>
             </template>
         </PageHeader>
+
+        <div class="page-content room-view">
 
         <SectionCard title="我的修行号" subtitle="把这串号码告诉道友，对方即可向你发来申请">
             <div class="identity">
@@ -349,6 +351,7 @@ onMounted(async () => {
         </template>
 
         <ConfirmDialog :visible="dissolveOpen" title="解散房间" message="解散后房间内的道友都会离开，房间码随即失效。" confirm-label="解散" danger @confirm="dissolveRoom" @cancel="dissolveOpen = false" />
+        </div>
     </div>
 </template>
 
@@ -356,7 +359,7 @@ onMounted(async () => {
 .room-view {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
+    gap: var(--gutter);
 }
 
 .identity {

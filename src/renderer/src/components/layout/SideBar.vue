@@ -221,4 +221,28 @@ function isActive(path: string): boolean {
   color: var(--muted-2);
   letter-spacing: 0.04em;
 }
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: var(--titlebar-h);
+    bottom: 0;
+    left: 0;
+    width: min(280px, 84vw);
+    flex-basis: auto;
+    z-index: var(--z-modal);
+    transform: translateX(-100%);
+    transition: transform var(--t-drawer) var(--ease);
+    box-shadow: var(--shadow-pop);
+    border-right: 1px solid var(--line);
+  }
+
+  .sidebar--open {
+    transform: translateX(0);
+  }
+
+  .nav-sub {
+    height: var(--touch-min);
+  }
+}
 </style>
