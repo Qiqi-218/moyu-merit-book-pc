@@ -73,6 +73,10 @@ export interface Settings {
     guidanceSeen?: boolean
     reminderEnabled?: boolean
     reminderTime?: string
+    onlineEnabled?: boolean
+    onlineServerUrl?: string
+    onlineFriendCode?: string
+    onlineDeviceId?: string
     drafts: Record<string, DraftPayload>
     schemaMigrationNote?: string
 }

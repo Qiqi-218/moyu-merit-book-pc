@@ -13,6 +13,8 @@ import Modal from '@/components/common/Modal.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
+import { useOnlineStore } from '@/stores/online'
+import { useRouter } from 'vue-router'
 import { useUiStore } from '@/stores/ui'
 import { DEFAULT_RULES } from '@shared/defaultRules'
 import { TIMEZONE } from '@shared/constants'
@@ -20,6 +22,8 @@ import { TIMEZONE } from '@shared/constants'
 const app = useAppStore()
 const settingsStore = useSettingsStore()
 const ui = useUiStore()
+const online = useOnlineStore()
+const router = useRouter()
 
 const settings = computed(() => settingsStore.settings)
 const reminderTime = computed(() => String(settingsStore.settings?.reminderTime ?? '21:30'))
@@ -27,6 +31,26 @@ const reminderTime = computed(() => String(settingsStore.settings?.reminderTime 
 function setReminderTime(value: string): void {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return
   void settingsStore.patch({ reminderTime: value })
+}
+
+const onlineServer = computed(() => String(settingsStore.settings?.onlineServerUrl ?? ''))
+const onlineFriendCode = computed(() => online.status?.friendCode || settingsStore.settings?.onlineFriendCode || '——')
+const onlineDeviceId = computed(() => online.status?.deviceId || settingsStore.settings?.onlineDeviceId || '——')
+const onlineStateLabel = computed(() => {
+  const map: Record<string, string> = { offline: '未连接', connecting: '连接中', connected: '已连接', reconnecting: '重连中' }
+  return map[online.state] ?? online.state
+})
+
+function setOnlineServer(value: string): void {
+  void settingsStore.patch({ onlineServerUrl: value })
+}
+
+function toggleOnline(): void {
+  void settingsStore.patch({ onlineEnabled: !boolValue('onlineEnabled') })
+}
+
+function openRoom(): void {
+  void router.push('/room')
 }
 
 const version = computed(() => app.version)
@@ -55,7 +79,7 @@ const rulesResetOpen = ref(false)
 
 const rulesVersion = computed(() => DEFAULT_RULES.rulesVersion)
 
-function boolValue(key: 'motion' | 'sound' | 'closeToTray' | 'launchAtLogin' | 'miniTimerOnTop' | 'globalShortcuts' | 'autoSettleOnStart' | 'aiEnabled' | 'reminderEnabled'): boolean {
+function boolValue(key: 'motion' | 'sound' | 'closeToTray' | 'launchAtLogin' | 'miniTimerOnTop' | 'globalShortcuts' | 'autoSettleOnStart' | 'aiEnabled' | 'reminderEnabled' | 'onlineEnabled'): boolean {
   return settings.value?.[key] ?? false
 }
 
@@ -329,6 +353,31 @@ onMounted(() => {
           <div v-if="boolValue('reminderEnabled')" class="switch-row">
             <div><span class="switch-row__label">提醒时间</span><span class="switch-row__desc">每天在这个时间提醒一次</span></div>
             <TextInput :model-value="reminderTime" type="time" class="settings-time" @update:model-value="setReminderTime" />
+          </div>
+        </SectionCard>
+
+        <SectionCard title="联机" subtitle="远程联机默认关闭，仅同步状态与判词卡">
+          <div class="switch-row">
+            <div><span class="switch-row__label">联机总开关</span><span class="switch-row__desc">开启后可进入修行房与好友联机</span></div>
+            <button type="button" class="switch" role="switch" :aria-checked="boolValue('onlineEnabled')" @click="toggleOnline">
+              <span :class="{ 'switch__dot--on': boolValue('onlineEnabled') }" class="switch__dot" />
+            </button>
+          </div>
+          <div class="switch-row">
+            <div><span class="switch-row__label">服务器地址</span><span class="switch-row__desc">如 ws://127.0.0.1:8080 或 wss://你的域名</span></div>
+            <TextInput :model-value="onlineServer" placeholder="ws://127.0.0.1:8080" @update:model-value="setOnlineServer" />
+          </div>
+          <div class="switch-row">
+            <div><span class="switch-row__label">我的好友码</span><span class="switch-row__desc">告诉好友即可互加</span></div>
+            <span class="mono">{{ onlineFriendCode }}</span>
+          </div>
+          <div class="switch-row">
+            <div><span class="switch-row__label">设备标识</span><span class="switch-row__desc">本机联机身份（设备 ID）</span></div>
+            <span class="mono">{{ onlineDeviceId }}</span>
+          </div>
+          <div class="settings-actions">
+            <AppButton size="sm" variant="secondary" @click="openRoom">进入修行房</AppButton>
+            <span class="settings-note">联机状态：{{ onlineStateLabel }}</span>
           </div>
         </SectionCard>
 

@@ -47,6 +47,27 @@ import * as achievementSvc from '../services/achievementService'
 import * as backupSvc from '../services/backupService'
 import * as recordsSvc from '../services/recordsService'
 import * as insightsSvc from '../services/insightsService'
+import * as onlineSvc from '../online/onlineService'
+import type {
+    OnlineConnectInput,
+    OnlineRegisterInput,
+    OnlineRoomCreateInput,
+    OnlineRoomJoinInput,
+    OnlineShareInput,
+    OnlineStateInput,
+    OnlineFriendAddInput,
+    OnlineFriendRemoveInput,
+    OnlineFriendInviteInput,
+    OnlineChatInput,
+    OnlineAnnounceInput,
+    OnlineKickInput,
+    OnlineTransferHostInput,
+    OnlineFocusStartInput,
+    OnlineTeamGoalInput,
+    OnlineCheerInput,
+    OnlineVerdictLikeInput,
+    OnlineVerdictConsensusInput
+} from '@shared/types/online'
 import { guardPayload } from './guard'
 import { closeMiniWindow } from '../windows/miniWindow'
 
@@ -234,6 +255,33 @@ function createHandlers(deps: HandlerDeps): Record<InvokeChannel, Handler> {
         [IPC.insightsWeekly]: async () => insightsSvc.weeklyReport(ctx),
         [IPC.insightsHeatmap]: async (payload) => insightsSvc.yearHeatmap(ctx, (payload as { year: number }).year),
         [IPC.insightsMood]: async (payload) => insightsSvc.moodReport(ctx, (payload as { days?: number }).days ?? 30),
+
+        [IPC.onlineStatus]: async () => onlineSvc.getStatus(ctx),
+        [IPC.onlineConnect]: async (payload) => onlineSvc.connectOnline(ctx, payload as OnlineConnectInput),
+        [IPC.onlineDisconnect]: async () => onlineSvc.disconnectOnline(ctx),
+        [IPC.onlineRegister]: async (payload) => onlineSvc.registerOnline(ctx, payload as OnlineRegisterInput),
+        [IPC.onlineRoomCreate]: async (payload) => onlineSvc.roomCreate(ctx, payload as OnlineRoomCreateInput),
+        [IPC.onlineRoomJoin]: async (payload) => onlineSvc.roomJoin(ctx, payload as OnlineRoomJoinInput),
+        [IPC.onlineRoomLeave]: async () => onlineSvc.roomLeave(ctx),
+        [IPC.onlineRoomDissolve]: async () => onlineSvc.roomDissolve(ctx),
+        [IPC.onlineSendState]: async (payload) => onlineSvc.sendState(ctx, payload as OnlineStateInput),
+        [IPC.onlineShareCard]: async (payload) => onlineSvc.shareCard(ctx, payload as OnlineShareInput),
+        [IPC.onlineSnapshot]: async () => onlineSvc.getSnapshot(ctx),
+        [IPC.onlineFriendList]: async () => onlineSvc.friendList(ctx),
+        [IPC.onlineFriendAdd]: async (payload) => onlineSvc.friendAdd(ctx, payload as OnlineFriendAddInput),
+        [IPC.onlineFriendRemove]: async (payload) => onlineSvc.friendRemove(ctx, payload as OnlineFriendRemoveInput),
+        [IPC.onlineFriendInvite]: async (payload) => onlineSvc.friendInvite(ctx, payload as OnlineFriendInviteInput),
+        [IPC.onlineChat]: async (payload) => onlineSvc.chat(ctx, payload as OnlineChatInput),
+        [IPC.onlineAnnounce]: async (payload) => onlineSvc.announce(ctx, payload as OnlineAnnounceInput),
+        [IPC.onlineKick]: async (payload) => onlineSvc.kick(ctx, payload as OnlineKickInput),
+        [IPC.onlineTransferHost]: async (payload) => onlineSvc.transferHost(ctx, payload as OnlineTransferHostInput),
+        [IPC.onlineFocusStart]: async (payload) => onlineSvc.startFocus(ctx, payload as OnlineFocusStartInput),
+        [IPC.onlineFocusStop]: async () => onlineSvc.stopFocus(ctx),
+        [IPC.onlineTeamGoal]: async (payload) => onlineSvc.setTeamGoal(ctx, payload as OnlineTeamGoalInput),
+        [IPC.onlineCheer]: async (payload) => onlineSvc.cheer(ctx, payload as OnlineCheerInput),
+        [IPC.onlineVerdictLike]: async (payload) => onlineSvc.verdictLike(ctx, payload as OnlineVerdictLikeInput),
+        [IPC.onlineVerdictConsensus]: async (payload) => onlineSvc.verdictConsensus(ctx, payload as OnlineVerdictConsensusInput),
+        [IPC.onlineRoomReport]: async () => onlineSvc.requestRoomReport(ctx),
 
         [IPC.backupExportJson]: async () => backupSvc.exportJson(ctx),
         [IPC.backupCreate]: async () => backupSvc.createBackup(ctx),

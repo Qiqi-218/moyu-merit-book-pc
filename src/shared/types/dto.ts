@@ -133,6 +133,10 @@ export interface SettingsPatch {
     guidanceSeen?: boolean
     reminderEnabled?: boolean
     reminderTime?: string
+    onlineEnabled?: boolean
+    onlineServerUrl?: string
+    onlineFriendCode?: string
+    onlineDeviceId?: string
 }
 
 export interface EventInput {

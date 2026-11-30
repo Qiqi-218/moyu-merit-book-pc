@@ -35,6 +35,10 @@ export async function patchSettings(ctx: ServiceContext, patch: SettingsPatch): 
             if (patch.guidanceSeen !== undefined) settings.guidanceSeen = patch.guidanceSeen
             if (patch.reminderEnabled !== undefined) settings.reminderEnabled = patch.reminderEnabled
             if (patch.reminderTime !== undefined) settings.reminderTime = patch.reminderTime
+            if (patch.onlineEnabled !== undefined) settings.onlineEnabled = patch.onlineEnabled
+            if (patch.onlineServerUrl !== undefined) settings.onlineServerUrl = patch.onlineServerUrl
+            if (patch.onlineFriendCode !== undefined) settings.onlineFriendCode = patch.onlineFriendCode
+            if (patch.onlineDeviceId !== undefined) settings.onlineDeviceId = patch.onlineDeviceId
             if (patch.notifications) {
                 if (patch.notifications.timer !== undefined) settings.notifications.timer = patch.notifications.timer
                 if (patch.notifications.settlement !== undefined) settings.notifications.settlement = patch.notifications.settlement

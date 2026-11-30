@@ -85,6 +85,10 @@ export function createDefaultSettings(): Settings {
         guidanceSeen: false,
         reminderEnabled: false,
         reminderTime: '21:30',
+        onlineEnabled: false,
+        onlineServerUrl: '',
+        onlineFriendCode: '',
+        onlineDeviceId: '',
         drafts: {},
         schemaMigrationNote: ''
     }

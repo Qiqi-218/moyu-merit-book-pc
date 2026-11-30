@@ -46,6 +46,14 @@ npm run pack          # 免安装目录
 
 > **环境说明**：Windows 非管理员首次执行 `dist:win` 时，electron-builder 解压 winCodeSign 工具包会因「创建符号链接特权」报错（缺的只是 macOS 侧 dylib 链接，Windows 打包不使用）。若遇到，可开启系统「开发者模式」或以管理员运行一次；也可以手动把 `winCodeSign-2.6.0.7z` 解压到 `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0\` 后重跑。Electron 运行时异常时运行 `scripts/fix-binaries.ps1` 一键修复，详见 `docs/GETTING_STARTED.md`。
 
+## 联机服务（可选）
+
+桌面端默认离线、零网络；如需好友联机，仓库内附带一个可独立部署的轻量中继服务（`server/relay/`，Node.js + WebSocket + SQLite），可按华为云 auto-deploy Skill 部署到单台 ECS（2C4G 起步）。
+
+- 运行与部署：见 [`server/relay/README.md`](server/relay/README.md)（本地运行、环境变量、systemd、Caddy 反代、auto-deploy 指令与资源清理）。
+- 本地校验：`cd server/relay && npm install && npm test && npm run smoke`（协议/存储单测 + 两客户端全链路冒烟）。
+- 边界：中继只做房间汇聚、状态转发与「今日判词 + 称号」单卡分享，**不接收账本明细、不参与任何计分**；桌面端联机 UI 为下一阶段接入，当前版本桌面端仍为纯单机。
+
 ## 二、架构
 
 ```

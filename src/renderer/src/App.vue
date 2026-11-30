@@ -15,6 +15,7 @@ import { useUiStore } from '@/stores/ui'
 import { useAchievementsStore } from '@/stores/achievements'
 import { useEventsStore } from '@/stores/events'
 import { useSettingsStore } from '@/stores/settings'
+import { useOnlineStore } from '@/stores/online'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,6 +26,7 @@ const ui = useUiStore()
 const achievements = useAchievementsStore()
 const events = useEventsStore()
 const settingsStore = useSettingsStore()
+const online = useOnlineStore()
 
 const bare = computed(() => Boolean(route.meta.bare))
 const cleanups: Array<() => void> = []
@@ -113,6 +115,58 @@ onMounted(async () => {
     }),
     window.moyu.on.reminderReview(() => {
       ui.openReminder()
+    }),
+    window.moyu.on.onlineStatus((status) => {
+      online.hydrateStatus(status)
+    }),
+    window.moyu.on.onlineSnapshot((snapshot) => {
+      online.hydrateSnapshot(snapshot)
+    }),
+    window.moyu.on.onlineFriends((list) => {
+      online.hydrateFriends(list)
+    }),
+    window.moyu.on.onlineFriendInvite((invite) => {
+      online.setInvite(invite)
+      ui.pushToast('收到道友邀请', `${invite.fromName} 邀请你加入房间`, 'success')
+    }),
+    window.moyu.on.onlineChat((message) => {
+      online.hydrateChat(message)
+    }),
+    window.moyu.on.onlineAnnounce((announcement) => {
+      online.hydrateAnnounce(announcement)
+    }),
+    window.moyu.on.onlineKicked(() => {
+      ui.pushToast('你已被移出房间', '房主移出了本房间')
+    }),
+    window.moyu.on.onlineHostChanged((payload) => {
+      online.setHost(payload.hostDeviceId)
+    }),
+    window.moyu.on.onlineFocusState((focusState) => {
+      online.hydrateFocus(focusState)
+    }),
+    window.moyu.on.onlineTeamProgress((progress) => {
+      online.hydrateTeam(progress)
+    }),
+    window.moyu.on.onlineCheer((event) => {
+      ui.pushToast('收到打气', `${event.fromName} ${event.kind === 'flower' ? '送了你一束花' : '给你点了赞'}${event.combo > 1 ? ` · 连击 ${event.combo}` : ''}`, 'success')
+    }),
+    window.moyu.on.onlineCheerBoard((board) => {
+      online.hydrateCheers(board.rows)
+    }),
+    window.moyu.on.onlineVerdictBoard((board) => {
+      online.hydrateVerdicts(board.cards)
+    }),
+    window.moyu.on.onlineVerdictConsensus((consensus) => {
+      online.hydrateConsensus(consensus)
+    }),
+    window.moyu.on.onlineRoomReport((report) => {
+      online.hydrateReport(report)
+    }),
+    window.moyu.on.onlineDissolved(() => {
+      ui.pushToast('房间已解散', '房主结束了本次共修')
+    }),
+    window.moyu.on.onlineError((error) => {
+      ui.pushToast(error.message)
     }),
     window.moyu.on.windowState((state) => {
       fullscreen = state.fullscreen

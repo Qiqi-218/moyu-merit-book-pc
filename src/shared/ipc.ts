@@ -76,6 +76,45 @@ import type {
     MoodReport,
     WindowState
 } from './types/dto'
+import type {
+
+    OnlineConnectInput,
+    OnlineMember,
+    OnlineRegisterInput,
+    OnlineRoomCreateInput,
+    OnlineRoomJoinInput,
+    OnlineShareCard,
+    OnlineShareInput,
+    OnlineSnapshot,
+    OnlineStateInput,
+    OnlineStatus,
+
+    OnlineFriendList,
+    OnlineFriendAddInput,
+    OnlineFriendRemoveInput,
+    OnlineFriendInviteInput,
+    OnlineFriendInvite,
+    OnlineChatMessage,
+    OnlineAnnounce,
+    OnlineHostChanged,
+    OnlineChatInput,
+    OnlineAnnounceInput,
+    OnlineKickInput,
+    OnlineTransferHostInput,
+    OnlineFocusState,
+    OnlineTeamProgress,
+    OnlineFocusStartInput,
+    OnlineTeamGoalInput,
+    OnlineCheerInput,
+    OnlineCheerEvent,
+    OnlineCheerBoard,
+
+    OnlineVerdictBoard,
+    OnlineVerdictConsensus,
+    OnlineVerdictLikeInput,
+    OnlineVerdictConsensusInput,
+    OnlineRoomReport
+} from './types/online'
 
 export const IPC = {
     appBootstrap: 'moyu:app:bootstrap',
@@ -169,7 +208,34 @@ export const IPC = {
     windowClose: 'moyu:window:close',
     windowSetFullscreen: 'moyu:window:set-fullscreen',
     windowSetMiniAlwaysOnTop: 'moyu:window:set-mini-always-on-top',
-    windowCloseMini: 'moyu:window:close-mini'
+    windowCloseMini: 'moyu:window:close-mini',
+
+    onlineStatus: 'moyu:online:status',
+    onlineConnect: 'moyu:online:connect',
+    onlineDisconnect: 'moyu:online:disconnect',
+    onlineRegister: 'moyu:online:register',
+    onlineRoomCreate: 'moyu:online:room-create',
+    onlineRoomJoin: 'moyu:online:room-join',
+    onlineRoomLeave: 'moyu:online:room-leave',
+    onlineRoomDissolve: 'moyu:online:room-dissolve',
+    onlineSendState: 'moyu:online:send-state',
+    onlineShareCard: 'moyu:online:share-card',
+    onlineSnapshot: 'moyu:online:snapshot',
+    onlineFriendList: 'moyu:online:friend-list',
+    onlineFriendAdd: 'moyu:online:friend-add',
+    onlineFriendRemove: 'moyu:online:friend-remove',
+    onlineFriendInvite: 'moyu:online:friend-invite',
+    onlineChat: 'moyu:online:chat',
+    onlineAnnounce: 'moyu:online:announce',
+    onlineKick: 'moyu:online:kick',
+    onlineTransferHost: 'moyu:online:transfer-host',
+    onlineFocusStart: 'moyu:online:focus-start',
+    onlineFocusStop: 'moyu:online:focus-stop',
+    onlineTeamGoal: 'moyu:online:team-goal',
+    onlineCheer: 'moyu:online:cheer',
+    onlineVerdictLike: 'moyu:online:verdict-like',
+    onlineVerdictConsensus: 'moyu:online:verdict-consensus',
+    onlineRoomReport: 'moyu:online:room-report'
 } as const
 
 export const EVENT_CHANNELS = {
@@ -183,6 +249,25 @@ export const EVENT_CHANNELS = {
     windowState: 'moyu:event:window-state',
     quickNote: 'moyu:event:quick-note',
     reminderReview: 'moyu:event:reminder-review',
+    onlineStatus: 'moyu:event:online-status',
+    onlineSnapshot: 'moyu:event:online-snapshot',
+    onlinePeerState: 'moyu:event:online-peer-state',
+    onlineShare: 'moyu:event:online-share',
+    onlineDissolved: 'moyu:event:online-dissolved',
+    onlineError: 'moyu:event:online-error',
+    onlineFriends: 'moyu:event:online-friends',
+    onlineFriendInvite: 'moyu:event:online-friend-invite',
+    onlineChat: 'moyu:event:online-chat',
+    onlineAnnounce: 'moyu:event:online-announce',
+    onlineKicked: 'moyu:event:online-kicked',
+    onlineHostChanged: 'moyu:event:online-host-changed',
+    onlineFocusState: 'moyu:event:online-focus-state',
+    onlineTeamProgress: 'moyu:event:online-team-progress',
+    onlineCheer: 'moyu:event:online-cheer',
+    onlineCheerBoard: 'moyu:event:online-cheer-board',
+    onlineVerdictBoard: 'moyu:event:online-verdict-board',
+    onlineVerdictConsensus: 'moyu:event:online-verdict-consensus',
+    onlineRoomReport: 'moyu:event:online-room-report',
     error: 'moyu:event:error'
 } as const
 
@@ -285,6 +370,33 @@ export interface ChannelMap {
     [IPC.windowSetFullscreen]: { req: { value: boolean }; res: WindowState }
     [IPC.windowSetMiniAlwaysOnTop]: { req: { value: boolean }; res: void }
     [IPC.windowCloseMini]: { req: void; res: void }
+
+    [IPC.onlineStatus]: { req: void; res: OnlineStatus }
+    [IPC.onlineConnect]: { req: OnlineConnectInput; res: OnlineStatus }
+    [IPC.onlineDisconnect]: { req: void; res: OnlineStatus }
+    [IPC.onlineRegister]: { req: OnlineRegisterInput; res: OnlineStatus }
+    [IPC.onlineRoomCreate]: { req: OnlineRoomCreateInput; res: OnlineStatus }
+    [IPC.onlineRoomJoin]: { req: OnlineRoomJoinInput; res: OnlineStatus }
+    [IPC.onlineRoomLeave]: { req: void; res: OnlineStatus }
+    [IPC.onlineRoomDissolve]: { req: void; res: OnlineStatus }
+    [IPC.onlineSendState]: { req: OnlineStateInput; res: void }
+    [IPC.onlineShareCard]: { req: OnlineShareInput; res: void }
+    [IPC.onlineSnapshot]: { req: void; res: OnlineSnapshot }
+    [IPC.onlineFriendList]: { req: void; res: OnlineFriendList }
+    [IPC.onlineFriendAdd]: { req: OnlineFriendAddInput; res: OnlineFriendList }
+    [IPC.onlineFriendRemove]: { req: OnlineFriendRemoveInput; res: OnlineFriendList }
+    [IPC.onlineFriendInvite]: { req: OnlineFriendInviteInput; res: void }
+    [IPC.onlineChat]: { req: OnlineChatInput; res: void }
+    [IPC.onlineAnnounce]: { req: OnlineAnnounceInput; res: void }
+    [IPC.onlineKick]: { req: OnlineKickInput; res: void }
+    [IPC.onlineTransferHost]: { req: OnlineTransferHostInput; res: void }
+    [IPC.onlineFocusStart]: { req: OnlineFocusStartInput; res: void }
+    [IPC.onlineFocusStop]: { req: void; res: void }
+    [IPC.onlineTeamGoal]: { req: OnlineTeamGoalInput; res: void }
+    [IPC.onlineCheer]: { req: OnlineCheerInput; res: void }
+    [IPC.onlineVerdictLike]: { req: OnlineVerdictLikeInput; res: void }
+    [IPC.onlineVerdictConsensus]: { req: OnlineVerdictConsensusInput; res: void }
+    [IPC.onlineRoomReport]: { req: void; res: void }
 }
 
 export interface MoyuApi {
@@ -398,6 +510,34 @@ export interface MoyuApi {
         setMiniAlwaysOnTop(value: boolean): Promise<Result<void>>
         closeMini(): Promise<Result<void>>
     }
+    online: {
+        status(): Promise<Result<OnlineStatus>>
+        connect(input: OnlineConnectInput): Promise<Result<OnlineStatus>>
+        disconnect(): Promise<Result<OnlineStatus>>
+        register(input: OnlineRegisterInput): Promise<Result<OnlineStatus>>
+        roomCreate(input: OnlineRoomCreateInput): Promise<Result<OnlineStatus>>
+        roomJoin(input: OnlineRoomJoinInput): Promise<Result<OnlineStatus>>
+        roomLeave(): Promise<Result<OnlineStatus>>
+        roomDissolve(): Promise<Result<OnlineStatus>>
+        sendState(input: OnlineStateInput): Promise<Result<void>>
+        shareCard(input: OnlineShareInput): Promise<Result<void>>
+        snapshot(): Promise<Result<OnlineSnapshot>>
+        friendList(): Promise<Result<OnlineFriendList>>
+        friendAdd(input: OnlineFriendAddInput): Promise<Result<OnlineFriendList>>
+        friendRemove(input: OnlineFriendRemoveInput): Promise<Result<OnlineFriendList>>
+        friendInvite(input: OnlineFriendInviteInput): Promise<Result<void>>
+        chat(input: OnlineChatInput): Promise<Result<void>>
+        announce(input: OnlineAnnounceInput): Promise<Result<void>>
+        kick(input: OnlineKickInput): Promise<Result<void>>
+        transferHost(input: OnlineTransferHostInput): Promise<Result<void>>
+        startFocus(input: OnlineFocusStartInput): Promise<Result<void>>
+        stopFocus(): Promise<Result<void>>
+        setTeamGoal(input: OnlineTeamGoalInput): Promise<Result<void>>
+        cheer(input: OnlineCheerInput): Promise<Result<void>>
+        verdictLike(input: OnlineVerdictLikeInput): Promise<Result<void>>
+        verdictConsensus(input: OnlineVerdictConsensusInput): Promise<Result<void>>
+        requestRoomReport(): Promise<Result<void>>
+    }
     on: {
         dataChanged(cb: (payload: DataChangedPayload) => void): () => void
         timerState(cb: (payload: TimerState) => void): () => void
@@ -408,9 +548,28 @@ export interface MoyuApi {
         navigate(cb: (payload: NavigatePayload) => void): () => void
         quickNote(cb: (payload: void) => void): () => void
         reminderReview(cb: (payload: void) => void): () => void
+        onlineStatus(cb: (payload: OnlineStatus) => void): () => void
+        onlineSnapshot(cb: (payload: OnlineSnapshot) => void): () => void
+        onlinePeerState(cb: (payload: OnlineMember) => void): () => void
+        onlineShare(cb: (payload: OnlineShareCard) => void): () => void
+        onlineDissolved(cb: (payload: { roomCode: string; reason: string }) => void): () => void
+        onlineError(cb: (payload: { code: string; message: string }) => void): () => void
+        onlineFriends(cb: (payload: OnlineFriendList) => void): () => void
+        onlineFriendInvite(cb: (payload: OnlineFriendInvite) => void): () => void
+        onlineChat(cb: (payload: OnlineChatMessage) => void): () => void
+        onlineAnnounce(cb: (payload: OnlineAnnounce) => void): () => void
+        onlineKicked(cb: (payload: { roomCode: string }) => void): () => void
+        onlineHostChanged(cb: (payload: OnlineHostChanged) => void): () => void
+        onlineFocusState(cb: (payload: OnlineFocusState) => void): () => void
+        onlineTeamProgress(cb: (payload: OnlineTeamProgress) => void): () => void
+        onlineCheer(cb: (payload: OnlineCheerEvent) => void): () => void
+        onlineCheerBoard(cb: (payload: OnlineCheerBoard) => void): () => void
+        onlineVerdictBoard(cb: (payload: OnlineVerdictBoard) => void): () => void
+        onlineVerdictConsensus(cb: (payload: OnlineVerdictConsensus) => void): () => void
+        onlineRoomReport(cb: (payload: OnlineRoomReport) => void): () => void
         windowState(cb: (payload: WindowState) => void): () => void
         error(cb: (payload: AppError) => void): () => void
     }
 }
 
-export const MOYU_API_METHOD_COUNT = 78
+export const MOYU_API_METHOD_COUNT = 104

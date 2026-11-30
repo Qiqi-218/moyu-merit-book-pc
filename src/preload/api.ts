@@ -13,6 +13,7 @@ import type {
     TitlePromotion,
     WindowState
 } from '@shared/types/dto'
+import type { OnlineAnnounce, OnlineChatMessage, OnlineCheerBoard, OnlineCheerEvent, OnlineFocusState, OnlineFriendList, OnlineFriendInvite, OnlineHostChanged, OnlineMember, OnlineRoomReport, OnlineShareCard, OnlineSnapshot, OnlineStatus, OnlineTeamProgress, OnlineVerdictBoard, OnlineVerdictConsensus } from '@shared/types/online'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
     return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>
@@ -139,6 +140,34 @@ export const api: MoyuApi = {
         setMiniAlwaysOnTop: (value) => invoke(IPC.windowSetMiniAlwaysOnTop, { value }),
         closeMini: () => invoke(IPC.windowCloseMini)
     },
+    online: {
+        status: () => invoke(IPC.onlineStatus),
+        connect: (input) => invoke(IPC.onlineConnect, input),
+        disconnect: () => invoke(IPC.onlineDisconnect),
+        register: (input) => invoke(IPC.onlineRegister, input),
+        roomCreate: (input) => invoke(IPC.onlineRoomCreate, input),
+        roomJoin: (input) => invoke(IPC.onlineRoomJoin, input),
+        roomLeave: () => invoke(IPC.onlineRoomLeave),
+        roomDissolve: () => invoke(IPC.onlineRoomDissolve),
+        sendState: (input) => invoke(IPC.onlineSendState, input),
+        shareCard: (input) => invoke(IPC.onlineShareCard, input),
+        snapshot: () => invoke(IPC.onlineSnapshot),
+        friendList: () => invoke(IPC.onlineFriendList),
+        friendAdd: (input) => invoke(IPC.onlineFriendAdd, input),
+        friendRemove: (input) => invoke(IPC.onlineFriendRemove, input),
+        friendInvite: (input) => invoke(IPC.onlineFriendInvite, input),
+        chat: (input) => invoke(IPC.onlineChat, input),
+        announce: (input) => invoke(IPC.onlineAnnounce, input),
+        kick: (input) => invoke(IPC.onlineKick, input),
+        transferHost: (input) => invoke(IPC.onlineTransferHost, input),
+        startFocus: (input) => invoke(IPC.onlineFocusStart, input),
+        stopFocus: () => invoke(IPC.onlineFocusStop),
+        setTeamGoal: (input) => invoke(IPC.onlineTeamGoal, input),
+        cheer: (input) => invoke(IPC.onlineCheer, input),
+        verdictLike: (input) => invoke(IPC.onlineVerdictLike, input),
+        verdictConsensus: (input) => invoke(IPC.onlineVerdictConsensus, input),
+        requestRoomReport: () => invoke(IPC.onlineRoomReport)
+    },
     on: {
         dataChanged: (cb) => subscribe<DataChangedPayload>(EVENT_CHANNELS.dataChanged, cb),
         timerState: (cb) => subscribe<TimerState>(EVENT_CHANNELS.timerState, cb),
@@ -149,6 +178,25 @@ export const api: MoyuApi = {
         navigate: (cb) => subscribe<NavigatePayload>(EVENT_CHANNELS.navigate, cb),
         quickNote: (cb) => subscribe<void>(EVENT_CHANNELS.quickNote, cb),
         reminderReview: (cb) => subscribe<void>(EVENT_CHANNELS.reminderReview, cb),
+        onlineStatus: (cb) => subscribe<OnlineStatus>(EVENT_CHANNELS.onlineStatus, cb),
+        onlineSnapshot: (cb) => subscribe<OnlineSnapshot>(EVENT_CHANNELS.onlineSnapshot, cb),
+        onlinePeerState: (cb) => subscribe<OnlineMember>(EVENT_CHANNELS.onlinePeerState, cb),
+        onlineShare: (cb) => subscribe<OnlineShareCard>(EVENT_CHANNELS.onlineShare, cb),
+        onlineDissolved: (cb) => subscribe<{ roomCode: string; reason: string }>(EVENT_CHANNELS.onlineDissolved, cb),
+        onlineError: (cb) => subscribe<{ code: string; message: string }>(EVENT_CHANNELS.onlineError, cb),
+        onlineFriends: (cb) => subscribe<OnlineFriendList>(EVENT_CHANNELS.onlineFriends, cb),
+        onlineFriendInvite: (cb) => subscribe<OnlineFriendInvite>(EVENT_CHANNELS.onlineFriendInvite, cb),
+        onlineChat: (cb) => subscribe<OnlineChatMessage>(EVENT_CHANNELS.onlineChat, cb),
+        onlineAnnounce: (cb) => subscribe<OnlineAnnounce>(EVENT_CHANNELS.onlineAnnounce, cb),
+        onlineKicked: (cb) => subscribe<{ roomCode: string }>(EVENT_CHANNELS.onlineKicked, cb),
+        onlineHostChanged: (cb) => subscribe<OnlineHostChanged>(EVENT_CHANNELS.onlineHostChanged, cb),
+        onlineFocusState: (cb) => subscribe<OnlineFocusState>(EVENT_CHANNELS.onlineFocusState, cb),
+        onlineTeamProgress: (cb) => subscribe<OnlineTeamProgress>(EVENT_CHANNELS.onlineTeamProgress, cb),
+        onlineCheer: (cb) => subscribe<OnlineCheerEvent>(EVENT_CHANNELS.onlineCheer, cb),
+        onlineCheerBoard: (cb) => subscribe<OnlineCheerBoard>(EVENT_CHANNELS.onlineCheerBoard, cb),
+        onlineVerdictBoard: (cb) => subscribe<OnlineVerdictBoard>(EVENT_CHANNELS.onlineVerdictBoard, cb),
+        onlineVerdictConsensus: (cb) => subscribe<OnlineVerdictConsensus>(EVENT_CHANNELS.onlineVerdictConsensus, cb),
+        onlineRoomReport: (cb) => subscribe<OnlineRoomReport>(EVENT_CHANNELS.onlineRoomReport, cb),
         windowState: (cb) => subscribe<WindowState>(EVENT_CHANNELS.windowState, cb),
         error: (cb) => subscribe<AppError>(EVENT_CHANNELS.error, cb)
     }

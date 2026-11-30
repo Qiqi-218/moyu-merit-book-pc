@@ -17,6 +17,7 @@ const primary = [
 
 const secondary = [
   { path: '/timer', label: '番茄钟', icon: 'timer' },
+  { path: '/room', label: '修行房', icon: 'user' },
   { path: '/self', label: '灵台', icon: 'user' }
 ] as const
 

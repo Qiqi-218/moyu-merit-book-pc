@@ -103,7 +103,11 @@ const settingsPatch: Validator = object((value) => {
         'aiEnabled',
         'guidanceSeen',
         'reminderEnabled',
-        'reminderTime'
+        'reminderTime',
+        'onlineEnabled',
+        'onlineServerUrl',
+        'onlineFriendCode',
+        'onlineDeviceId'
     ]
     for (const key of Object.keys(value)) if (!allowed.includes(key)) return `不支持修改字段 ${key}`
     return firstError(
@@ -120,7 +124,11 @@ const settingsPatch: Validator = object((value) => {
         value.aiEnabled === undefined ? null : bool(value, 'aiEnabled', true),
         value.guidanceSeen === undefined ? null : bool(value, 'guidanceSeen', true),
         value.reminderEnabled === undefined ? null : bool(value, 'reminderEnabled', true),
-        value.reminderTime === undefined ? null : timeOfDay(value, 'reminderTime', true)
+        value.reminderTime === undefined ? null : timeOfDay(value, 'reminderTime', true),
+        value.onlineEnabled === undefined ? null : bool(value, 'onlineEnabled', true),
+        value.onlineServerUrl === undefined ? null : str(value, 'onlineServerUrl', 0, 300, true),
+        value.onlineFriendCode === undefined ? null : str(value, 'onlineFriendCode', 0, 32, true),
+        value.onlineDeviceId === undefined ? null : str(value, 'onlineDeviceId', 0, 128, true)
     )
 })
 
@@ -308,6 +316,32 @@ export const GUARD_VALIDATORS: Record<InvokeChannel, Validator> = {
     [IPC.insightsWeekly]: noArg,
     [IPC.insightsHeatmap]: object((value) => num(value, 'year', 2000, 3000, false, true)),
     [IPC.insightsMood]: object((value) => (value.days === undefined ? null : num(value, 'days', 7, 120, true, true))),
+    [IPC.onlineStatus]: noArg,
+    [IPC.onlineDisconnect]: noArg,
+    [IPC.onlineRoomLeave]: noArg,
+    [IPC.onlineRoomDissolve]: noArg,
+    [IPC.onlineSnapshot]: noArg,
+    [IPC.onlineConnect]: object((value) => str(value, 'serverUrl', 1, 300)),
+    [IPC.onlineRegister]: object((value) => firstError(str(value, 'name', 1, 64), str(value, 'friendCode', 1, 32), value.seal === undefined ? null : str(value, 'seal', 0, 32, true))),
+    [IPC.onlineRoomCreate]: object(() => null),
+    [IPC.onlineRoomJoin]: object((value) => str(value, 'roomCode', 6, 8)),
+    [IPC.onlineSendState]: object(() => null),
+    [IPC.onlineShareCard]: object((value) => str(value, 'verdictText', 1, 500)),
+    [IPC.onlineFriendList]: noArg,
+    [IPC.onlineFriendAdd]: object((value) => str(value, 'friendCode', 1, 32)),
+    [IPC.onlineFriendRemove]: object((value) => str(value, 'deviceId', 1, 128)),
+    [IPC.onlineFriendInvite]: object((value) => firstError(str(value, 'toDeviceId', 1, 128), value.roomCode === undefined ? null : str(value, 'roomCode', 6, 8, true))),
+    [IPC.onlineChat]: object((value) => str(value, 'text', 1, 500)),
+    [IPC.onlineAnnounce]: object((value) => str(value, 'text', 1, 200)),
+    [IPC.onlineKick]: object((value) => str(value, 'deviceId', 1, 128)),
+    [IPC.onlineTransferHost]: object((value) => str(value, 'deviceId', 1, 128)),
+    [IPC.onlineFocusStart]: object((value) => num(value, 'plannedMinutes', 1, 180, true, false)),
+    [IPC.onlineFocusStop]: noArg,
+    [IPC.onlineTeamGoal]: object((value) => num(value, 'targetMinutes', 0, 100000, true, false)),
+    [IPC.onlineCheer]: object((value) => firstError(str(value, 'toDeviceId', 1, 128), value.kind === 'like' || value.kind === 'flower' ? null : 'CHEER_KIND_INVALID')),
+    [IPC.onlineVerdictLike]: object((value) => str(value, 'cardId', 1, 128)),
+    [IPC.onlineVerdictConsensus]: object((value) => str(value, 'cardId', 1, 128)),
+    [IPC.onlineRoomReport]: noArg,
     [IPC.windowMinimize]: noArg,
     [IPC.windowToggleMaximize]: noArg,
     [IPC.windowClose]: noArg,
