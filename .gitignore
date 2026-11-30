@@ -9,6 +9,8 @@ logs/
 *.log
 .tmp-esbuild/
 .tmp-*.log
+.tmp-*/
+.security/
 .DS_Store
 Thumbs.db
 data/

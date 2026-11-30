@@ -11,7 +11,10 @@ export default tseslint.config(
             'dist/**',
             'build/**',
             '.codeartsdoer/**',
-            'coverage/**'
+            'coverage/**',
+            '.tmp-auto-deploy/**',
+            '.tmp-ad-work/**',
+            'server/**'
         ]
     },
     js.configs.recommended,

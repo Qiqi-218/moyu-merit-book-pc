@@ -1,0 +1,22 @@
+[Unit]
+Description=Moyu Merit Book Relay (WebSocket + SQLite)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/moyu-relay
+ExecStart=/usr/bin/node server.mjs
+Environment=NODE_ENV=production
+Environment=PORT=8080
+Environment=DB_PATH=/opt/moyu-relay/data/relay.db
+EnvironmentFile=-/opt/moyu-relay/.env
+Restart=always
+RestartSec=3
+User=relay
+Group=relay
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/moyu-relay/data
+
+[Install]
+WantedBy=multi-user.target
