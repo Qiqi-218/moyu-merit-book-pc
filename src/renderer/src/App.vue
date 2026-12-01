@@ -107,9 +107,30 @@ function onKeydown(event: KeyboardEvent): void {
 
 onMounted(async () => {
   await app.ensureBootstrap()
+  const onUnhandledRejection = (event: PromiseRejectionEvent): void => {
+    const reason = event.reason
+    const stack = reason && reason.stack ? reason.stack : String(reason)
+    console.error('[unhandled-rejection]', stack)
+  }
+  window.addEventListener('unhandledrejection', onUnhandledRejection)
+  cleanups.push(() => window.removeEventListener('unhandledrejection', onUnhandledRejection))
   if (app.today) today.hydrate(app.today)
   await timer.refresh()
   await achievements.load()
+  // 启动时若曾开启联机：先刷新服务端状态，仍有会话则只补拉好友，避免重复连接（默认离线不动作）
+  if (app.settings?.onlineEnabled && app.settings?.onlineServerUrl) {
+    const serverUrl = app.settings.onlineServerUrl
+    void (async () => {
+      await online.refresh()
+      if (online.connected) {
+        void online.loadFriends()
+        void online.loadFriendRequests()
+        return
+      }
+      const error = await online.connect({ serverUrl })
+      if (error) ui.pushToast('未能自动重连修行房', '可稍后在修行房手动连接')
+    })()
+  }
 
   cleanups.push(
     window.moyu.on.dataChanged((payload) => {

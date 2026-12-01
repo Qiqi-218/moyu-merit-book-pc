@@ -281,7 +281,6 @@ class OnlineSession {
                 this.cache.state = 'connected'
                 this.cache.error = ''
                 this.emitStatus()
-                this.autoRegister()
                 break
             case 'roster': {
                 const members = Array.isArray(payload.members) ? payload.members : []
@@ -675,6 +674,7 @@ class OnlineSession {
         if (!friendCode) return fail('E_VALIDATION', '修行号不能为空')
         this.client.send('friend-add', { friendCode })
         this.client.send('friend-request-list', {})
+        // 说明：返回的 friends 仅为「请求已发送」时的快照，不代表最新好友列表
         return ok({ friends: [...this.cache.friends] })
     }
 

@@ -11,6 +11,16 @@ import '../styles/base.css'
 import '../styles/motion.css'
 
 document.documentElement.dataset.platform = 'web'
+window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason
+    const stack = reason && reason.stack ? reason.stack : String(reason)
+    console.error('[unhandled-rejection]', stack)
+})
+const reportError = (tag: string, err: unknown, info?: string): void => {
+    const stack = err instanceof Error ? (err.stack || String(err)) : String(err)
+    console.error(tag, info || '', stack)
+}
+window.addEventListener('error', (event) => reportError('[window-error]', event.error || event.message))
 window.moyu = createWebApi()
 
 const container = '#app'
@@ -37,7 +47,9 @@ function mountApp(): void {
 
 function mountLogin(): void {
     if (view === 'login') return
-    mount(createApp(LoginView), 'login')
+    const app = createApp(LoginView)
+    app.config.errorHandler = (err, instance, info) => reportError('[vue-error]', err, info)
+    mount(app, 'login')
 }
 
 window.addEventListener('moyu:unauthorized', () => {

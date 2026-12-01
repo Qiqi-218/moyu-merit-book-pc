@@ -51,19 +51,23 @@ export const useOnlineStore = defineStore('online', {
             this.status = status
         },
         hydrateSnapshot(snapshot: OnlineSnapshot): void {
+            if (!snapshot) return
             this.snapshot = snapshot
             this.status = snapshot.status
         },
         hydrateFriends(list: OnlineFriendList): void {
+            if (!list || !Array.isArray(list.friends)) return
             this.friends = list.friends
         },
         hydrateFriendRequests(list: OnlineFriendRequest[]): void {
+            if (!Array.isArray(list)) return
             this.friendRequests = list
         },
         setInvite(invite: OnlineFriendInvite | null): void {
             this.friendInvite = invite
         },
         hydrateChat(message: OnlineChatMessage): void {
+            if (!message) return
             this.chatMessages = [...this.chatMessages, message].slice(-100)
         },
         hydrateAnnounce(announce: OnlineAnnounce): void {
@@ -178,7 +182,8 @@ export const useOnlineStore = defineStore('online', {
         async addFriend(friendCode: string): Promise<string | null> {
             const result = await window.moyu.online.friendAdd({ friendCode })
             if (!result.ok) return result.error.message
-            this.friends = result.data.friends
+            // 不再用返回值覆盖本地好友列表（该返回值仅为请求已发送的快照）
+            await this.loadFriendRequests()
             return null
         },
         async acceptFriend(fromDeviceId: string): Promise<string | null> {
