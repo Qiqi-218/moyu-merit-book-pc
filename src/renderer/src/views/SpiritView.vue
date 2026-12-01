@@ -19,6 +19,7 @@ import { useAchievementsStore } from '@/stores/achievements'
 import { useUiStore } from '@/stores/ui'
 import { useAiStore } from '@/stores/ai'
 import { isWebPlatform } from '@/utils/platform'
+import { PERSONA_OPTIONS, traitBars } from '@/utils/persona'
 import { daysBetween } from '@shared/dateUtils'
 
 const router = useRouter()
@@ -62,6 +63,9 @@ const collections = computed(() => [
   { label: '趣', unlocked: (achievements.board?.stats.diaryCount ?? 0) >= 5 }
 ])
 
+const traitList = computed(() => traitBars(ai.traits))
+
+
 function openEdit(): void {
   form.nickname = nickname.value
   form.bio = bio.value
@@ -102,6 +106,7 @@ async function loadHeat(): Promise<void> {
 onMounted(async () => {
   await achievements.load()
   await loadHeat()
+  if (aiVisible.value) await ai.loadPersona()
 })
 </script>
 
@@ -192,7 +197,32 @@ onMounted(async () => {
               <button type="button" @click="router.push('/settings')">数据与备份</button>
               <button type="button" @click="router.push('/settings')">门禁与安全</button>
             </div>
-          </SectionCard>          <SectionCard v-if="aiVisible" title="问道" subtitle="问问你的修行数据">
+          </SectionCard>
+
+          <SectionCard v-if="aiVisible" title="性格倾向" subtitle="会随使用自动微调">
+            <div class="traits">
+              <div v-for="bar in traitList" :key="bar.key" class="traits__row">
+                <span class="traits__label">{{ bar.label }}</span>
+                <span class="traits__track" aria-hidden="true"><i class="traits__fill" :style="{ width: bar.percent + '%' }" /></span>
+                <span class="traits__value mono">{{ bar.percent }}</span>
+              </div>
+            </div>
+            <div class="persona-pills" role="group" aria-label="选择口吻">
+              <button
+                v-for="option in PERSONA_OPTIONS"
+                :key="option.value"
+                type="button"
+                class="persona-pill"
+                :class="{ 'persona-pill--active': option.value === ai.persona }"
+                :aria-pressed="option.value === ai.persona"
+                @click="ai.setPersona(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </SectionCard>
+
+          <SectionCard v-if="aiVisible" title="问道" subtitle="问问你的修行数据">
             <div class="ask-row">
               <TextInput v-model="askInput" placeholder="提一个问题（1–200 字）" :maxlength="200" />
               <AppButton :loading="ai.loading === 'ask'" @click="submitAsk">问</AppButton>
@@ -476,6 +506,58 @@ onMounted(async () => {
   font-size: var(--fs-sm);
 }
 .ask-history b {
+  color: var(--green-deep);
+  font-weight: var(--fw-medium);
+}
+.traits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.traits__row {
+  display: grid;
+  grid-template-columns: 48px 1fr 36px;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.traits__label {
+  font-size: var(--fs-2xs);
+  color: var(--text-2);
+}
+.traits__track {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.traits__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--green), var(--gold));
+}
+.traits__value {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  text-align: right;
+}
+.persona-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.persona-pill {
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-note);
+}
+.persona-pill--active {
+  border-color: var(--green-line);
+  background: var(--green-soft);
   color: var(--green-deep);
   font-weight: var(--fw-medium);
 }

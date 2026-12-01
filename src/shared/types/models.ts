@@ -228,6 +228,29 @@ export interface DemoMeta {
     timerIds: Id[]
 }
 
+export type PersonaKey = 'empathy' | 'calm' | 'tsundere' | 'cute' | 'cool' | 'humor'
+
+export interface PersonaTraits {
+    empathy: number
+    calm: number
+    tsundere: number
+    cute: number
+    cool: number
+    humor: number
+}
+
+export interface AiDailyCache {
+    date: BusinessDate
+    text: string
+    createdAt: ISODate
+}
+
+export interface AiPersonaMeta {
+    persona: PersonaKey
+    traits: PersonaTraits
+    daily: AiDailyCache | null
+}
+
 export interface MetaInfo {
     demo: DemoMeta
     counters: { exportCount: number; settlementCount: number }
@@ -235,6 +258,7 @@ export interface MetaInfo {
     lastBackup: { startup: ISODate | null; daily: BusinessDate | null }
     lastDailyBoundaryRoll: BusinessDate | null
     lastPromotedTitle: { mindfulness: number; freedom: number }
+    ai?: AiPersonaMeta
 }
 
 export interface DataDocument {

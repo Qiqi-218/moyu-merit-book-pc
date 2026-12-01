@@ -42,6 +42,12 @@ node out/web-server/index.mjs
 | GET | `/api/auth/me` | 当前用户（含 6 位修行号） |
 | POST | `/api/invoke` | `{ channel, payload }` → 与桌面同构的 `Result` |
 | GET | `/api/events` | SSE，事件名为通道名 |
+| GET | `/api/ai/persona` | 返回 `{ persona, traits }`（六维性格） |
+| POST | `/api/ai/persona` | `{ persona }` 切换口吻并微调 traits |
+| POST | `/api/ai/daily` | 每日寄语，命中当日缓存返回 `source:'cache'`，否则调用模型（每天最多 1 次） |
+| POST | `/api/ai/verdict` | 今日判词（失败回退规则文本） |
+| POST | `/api/ai/weekly` | 本周解读（失败回退规则文本） |
+| POST | `/api/ai/ask` | `{ question }` 问道（失败 `E_AI_UNAVAILABLE`） |
 
 未登录返回 401 `E_UNAUTHORIZED`；未知通道返回 `E_UNKNOWN_CHANNEL`；登录/注册按 IP 每分钟 10 次限流。
 
@@ -82,9 +88,9 @@ systemd、Node 22、环境变量、HTTPS 与验收见 [部署文档](../../docs/
 ## AI 环境变量
 
 | 变量 | 默认 | 说明 |
-|---|---|---|
-| `MAAS_BASE_URL` | 空 | 华为云 MaaS 推理基础地址（请请求 `${MAAS_BASE_URL}/chat/completions`，如路径不同请配完整前缀） |
-| `MAAS_API_KEY` | 空 | MaaS API Key（仅服务端使用） |
-| `MAAS_MODEL` | `deepseek-chat` | 模型名 |
+| --- | --- | --- |
+| `MAAS_BASE_URL` | 空 | 华为云 MaaS 推理地址。可填基础地址（如 `https://api.modelarts-maas.com/v2`，程序请求 `${MAAS_BASE_URL}/chat/completions`），也可直接填完整 `.../v2/chat/completions`（不再重复拼接） |
+| `MAAS_API_KEY` | 空 | MaaS API Key（仅服务端使用，不写入代码/文档/日志） |
+| `MAAS_MODEL` | `deepseek-v4.1-flash-1017` | 模型名 |
 | `MAAS_TIMEOUT_MS` | `25000` | AI 请求超时毫秒 |
 | `MAAS_MOCK` | 空 | 设 `1` 返回固定示例，便于无 Key 验收 |

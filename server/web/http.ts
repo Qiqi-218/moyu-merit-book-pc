@@ -11,7 +11,9 @@ import type { ServiceContext } from '../../src/main/services/context'
 import type { AuthService, AuthUser } from './auth'
 import type { EventHub } from './events'
 import type { RuntimeManager } from './runtime'
-import { generateVerdict, generateWeekly, generateAsk } from './ai'
+import { generateVerdict, generateWeekly, generateAsk, generateDaily } from './ai'
+import { applyDailyTraits, buildSignals, bumpTraits, defaultAiMeta, isPersonaKey, ruleDaily } from './persona'
+import type { AiPersonaMeta, PersonaTraits } from '@shared/types/models'
 
 const MAX_BODY_BYTES = 1024 * 1024
 const COOKIE_NAME = 'moyu_sid'
@@ -355,6 +357,97 @@ export function createHttpServer(deps: ServerDeps): Server {
         console.error(JSON.stringify({ event: 'ai_call', kind, source, ms: Date.now() - start }))
     }
 
+    type UserRuntime = Awaited<ReturnType<RuntimeManager['getRuntime']>>
+
+    function readAiMeta(rt: UserRuntime): AiPersonaMeta {
+        return rt.ctx.doc.meta.ai ?? defaultAiMeta()
+    }
+
+    async function saveAiMeta(rt: UserRuntime, meta: AiPersonaMeta): Promise<void> {
+        await rt.ctx.commit((draft) => {
+            draft.meta.ai = meta
+        })
+    }
+
+    function todayEmotionNames(ctx: UserRuntime['ctx']): string[] {
+        const today = ctx.today()
+        const tagById = new Map(ctx.doc.tags.map((tag) => [tag.id, tag] as const))
+        const names = new Set<string>()
+        for (const diary of ctx.doc.diaries) {
+            if (diary.deletedAt || diary.businessDate !== today) continue
+            for (const tagId of diary.tagIds) {
+                const tag = tagById.get(tagId)
+                if (tag?.kind === 'emotion') names.add(tag.name)
+            }
+        }
+        return [...names]
+    }
+
+    async function userPrep(req: IncomingMessage, res: ServerResponse): Promise<{ rt: UserRuntime } | null> {
+        const user = currentUser(req)
+        if (!user) {
+            sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
+            return null
+        }
+        const rt = await deps.runtime.getRuntime(user.uid)
+        return { rt }
+    }
+
+    async function handleAiPersonaGet(req: IncomingMessage, res: ServerResponse): Promise<void> {
+        const prepared = await userPrep(req, res)
+        if (!prepared) return
+        const meta = readAiMeta(prepared.rt)
+        sendJson(res, 200, { ok: true, data: { persona: meta.persona, traits: meta.traits } })
+    }
+
+    async function handleAiPersonaSet(req: IncomingMessage, res: ServerResponse): Promise<void> {
+        const prepared = await userPrep(req, res)
+        if (!prepared) return
+        const body = await readJsonBody(req)
+        const persona = body.persona
+        if (!isPersonaKey(persona)) {
+            sendJson(res, 400, failBody('E_VALIDATION', '口吻不在可选范围内'))
+            return
+        }
+        const start = Date.now()
+        const meta = readAiMeta(prepared.rt)
+        const traits: PersonaTraits = bumpTraits(meta.traits, persona)
+        await saveAiMeta(prepared.rt, { ...meta, persona, traits })
+        logAi('persona', 'set', start)
+        sendJson(res, 200, { ok: true, data: { persona, traits } })
+    }
+
+    async function handleAiDaily(req: IncomingMessage, res: ServerResponse): Promise<void> {
+        const prepared = await aiPrep(req, res)
+        if (!prepared) return
+        const start = Date.now()
+        const today = prepared.rt.ctx.today()
+        const meta = readAiMeta(prepared.rt)
+        if (meta.daily && meta.daily.date === today) {
+            logAi('daily', 'cache', start)
+            sendJson(res, 200, {
+                ok: true,
+                data: { text: meta.daily.text, source: 'cache', persona: meta.persona, traits: meta.traits, date: today }
+            })
+            return
+        }
+        const signals = buildSignals(prepared.rt.ctx.doc, today)
+        const traits = applyDailyTraits(meta.traits, signals)
+        const result = await generateDaily({ persona: meta.persona, traits, signals })
+        const source = result.ok ? 'ai' : 'fallback'
+        const text = result.ok && result.text ? result.text : ruleDaily(meta.persona, signals)
+        await saveAiMeta(prepared.rt, {
+            persona: meta.persona,
+            traits,
+            daily: { date: today, text, createdAt: prepared.rt.ctx.nowIso() }
+        })
+        logAi('daily', source, start)
+        sendJson(res, 200, {
+            ok: true,
+            data: { text, source, persona: meta.persona, traits, date: today }
+        })
+    }
+
     async function handleAiVerdict(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const prepared = await aiPrep(req, res)
         if (!prepared) return
@@ -365,7 +458,17 @@ export function createHttpServer(deps: ServerDeps): Server {
         const stats = rec.todayStats as { records?: number } | undefined
         const verdict = rec.verdict as { text?: string } | undefined
         const ruleText = verdict?.text || `今日正念 ${delta?.mindfulness ?? 0}，逍遥 ${delta?.freedom ?? 0}。且行且住，自在即可。`
-        const result = await generateVerdict({ mindfulness: delta?.mindfulness ?? 0, freedom: delta?.freedom ?? 0, completed: stats?.records ?? 0, emotions: [], title: '', ruleText })
+        const meta = readAiMeta(prepared.rt)
+        const result = await generateVerdict({
+            mindfulness: delta?.mindfulness ?? 0,
+            freedom: delta?.freedom ?? 0,
+            completed: stats?.records ?? 0,
+            emotions: todayEmotionNames(prepared.rt.ctx),
+            title: prepared.rt.ctx.titles().mindfulness.name,
+            ruleText,
+            persona: meta.persona,
+            traits: meta.traits
+        })
         const source = result.ok ? 'ai' : 'fallback'
         logAi('verdict', source, start)
         sendJson(res, 200, { ok: true, data: { text: result.text || ruleText, source } })
@@ -381,7 +484,8 @@ export function createHttpServer(deps: ServerDeps): Server {
         const freedom = Number((data.totalFreedom ?? 0))
         const activeDays = Number((data.activeDays ?? 0))
         const ruleText = `本周正念 ${mindfulness}，逍遥 ${freedom}，共记录 ${activeDays} 天。下周挑一件小事专心做一会儿。`
-        const result = await generateWeekly({ mindfulness, freedom, activeDays, ruleText })
+        const meta = readAiMeta(prepared.rt)
+        const result = await generateWeekly({ mindfulness, freedom, activeDays, ruleText, persona: meta.persona, traits: meta.traits })
         const source = result.ok ? 'ai' : 'fallback'
         logAi('weekly', source, start)
         sendJson(res, 200, { ok: true, data: { text: result.text || ruleText, source } })
@@ -401,7 +505,16 @@ export function createHttpServer(deps: ServerDeps): Server {
         const rec = (overview.ok ? overview.data : {}) as Record<string, unknown>
         const totals = rec.totals as { mindfulness?: number; freedom?: number } | undefined
         const stats = rec.todayStats as { records?: number } | undefined
-        const result = await generateAsk({ question, mindfulness: totals?.mindfulness ?? 0, freedom: totals?.freedom ?? 0, completed: stats?.records ?? 0, emotions: [] })
+        const meta = readAiMeta(prepared.rt)
+        const result = await generateAsk({
+            question,
+            mindfulness: totals?.mindfulness ?? 0,
+            freedom: totals?.freedom ?? 0,
+            completed: stats?.records ?? 0,
+            emotions: todayEmotionNames(prepared.rt.ctx),
+            persona: meta.persona,
+            traits: meta.traits
+        })
         const source = result.ok ? 'ai' : 'fallback'
         logAi('ask', source, start)
         if (!result.ok) {
@@ -421,6 +534,9 @@ export function createHttpServer(deps: ServerDeps): Server {
         if (method === 'POST' && pathname === '/api/ai/verdict') return handleAiVerdict(req, res)
         if (method === 'POST' && pathname === '/api/ai/weekly') return handleAiWeekly(req, res)
         if (method === 'POST' && pathname === '/api/ai/ask') return handleAiAsk(req, res)
+        if (method === 'GET' && pathname === '/api/ai/persona') return handleAiPersonaGet(req, res)
+        if (method === 'POST' && pathname === '/api/ai/persona') return handleAiPersonaSet(req, res)
+        if (method === 'POST' && pathname === '/api/ai/daily') return handleAiDaily(req, res)
         sendJson(res, 404, failBody('E_NOT_FOUND', '接口不存在'))
     }
 

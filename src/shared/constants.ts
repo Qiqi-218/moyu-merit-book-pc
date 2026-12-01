@@ -94,6 +94,17 @@ export function createDefaultSettings(): Settings {
     }
 }
 
+export const PERSONA_KEYS = ['empathy', 'calm', 'tsundere', 'cute', 'cool', 'humor'] as const
+
+export const PERSONA_LABELS: Record<(typeof PERSONA_KEYS)[number], string> = {
+    empathy: '温柔',
+    calm: '佛系',
+    tsundere: '傲娇',
+    cute: '可爱',
+    cool: '清冷',
+    humor: '幽默'
+}
+
 export const DEFAULT_RULES_VERSION = DEFAULT_RULES.rulesVersion
 
 export const EVENT_KIND_LABEL: Record<string, string> = {

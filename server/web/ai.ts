@@ -1,28 +1,43 @@
 // 华为云 MaaS 大模型接入（OpenAI 兼容），支持 mock 与优雅回退
+import type { PersonaKey, PersonaTraits } from '@shared/types/models'
+import { signalSummary, toneBrief, type PersonaSignals } from './persona'
 
 interface MaasConfig {
-    baseUrl: string
+    chatUrl: string
     apiKey: string
     model: string
     timeoutMs: number
     mock: boolean
 }
 
+const DEFAULT_MODEL = 'deepseek-v4.1-flash-1017'
+
+// 兼容两种配置：给 base（如 .../v2）则追加 /chat/completions；给完整地址则不重复拼接
+function resolveChatUrl(raw: string): string {
+    const base = raw.trim().replace(/\/+$/, '')
+    if (!base) return ''
+    if (/\/chat\/completions$/.test(base)) return base
+    return `${base}/chat/completions`
+}
+
 function readConfig(): MaasConfig {
     const timeout = Number(process.env.MAAS_TIMEOUT_MS ?? '25000')
     return {
-        baseUrl: (process.env.MAAS_BASE_URL ?? '').trim().replace(/\/+$/, ''),
+        chatUrl: resolveChatUrl(process.env.MAAS_BASE_URL ?? ''),
         apiKey: (process.env.MAAS_API_KEY ?? '').trim(),
-        model: (process.env.MAAS_MODEL ?? '').trim() || 'deepseek-chat',
+        model: (process.env.MAAS_MODEL ?? '').trim() || DEFAULT_MODEL,
         timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 25000,
         mock: process.env.MAAS_MOCK === '1'
     }
 }
 
-const MOCK_TEXTS: Record<string, string> = {
+type MockKind = 'verdict' | 'weekly' | 'ask' | 'daily'
+
+const MOCK_TEXTS: Record<MockKind, string> = {
     verdict: '今日的一步虽小，却实实在在。愿你把这份从容带到明天，也给自己留些喘息。',
     weekly: '这一周你有起有落，仍在前行。下周不妨挑一件最想做的事，专心做一会儿，其余交给时间。',
-    ask: '看得出你在认真对待自己的节奏。先照顾当下的呼吸，再把眼前这一小步走稳，就已经很好。'
+    ask: '看得出你在认真对待自己的节奏。先照顾当下的呼吸，再把眼前这一小步走稳，就已经很好。',
+    daily: '今日宜安住当下：先做一件小事，再给自己一盏茶的时间。愿你被温柔以待，也温柔待己。'
 }
 
 const SYSTEM_PROMPT =
@@ -33,15 +48,15 @@ export interface AiOutcome {
     text?: string
 }
 
-async function callMaas(prompt: string, limit: number): Promise<AiOutcome> {
+async function callMaas(prompt: string, limit: number, kind: MockKind): Promise<AiOutcome> {
     const config = readConfig()
-    if (config.mock) return { ok: true, text: MOCK_TEXTS[prompt.includes('下周') ? 'weekly' : prompt.length > 0 ? 'ask' : 'verdict'] ?? MOCK_TEXTS.ask }
-    if (!config.baseUrl || !config.apiKey) return { ok: false }
+    if (config.mock) return { ok: true, text: MOCK_TEXTS[kind] }
+    if (!config.chatUrl || !config.apiKey) return { ok: false }
 
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), config.timeoutMs)
     try {
-        const response = await fetch(`${config.baseUrl}/chat/completions`, {
+        const response = await fetch(config.chatUrl, {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
@@ -77,11 +92,14 @@ export interface VerdictDigest {
     emotions: string[]
     title: string
     ruleText: string
+    persona: PersonaKey
+    traits: PersonaTraits
 }
 
 export async function generateVerdict(digest: VerdictDigest): Promise<AiOutcome> {
     const prompt = [
         '请根据今天的修行数据写一句温和的「今日判词」。',
+        toneBrief(digest.persona, digest.traits),
         `正念增量：${digest.mindfulness}；逍遥增量：${digest.freedom}；完成课业：${digest.completed} 项。`,
         digest.emotions.length > 0 ? `今日情绪标签：${digest.emotions.join('、')}。` : '今日未记录情绪。',
         digest.title ? `当前称号：${digest.title}。` : '',
@@ -89,7 +107,7 @@ export async function generateVerdict(digest: VerdictDigest): Promise<AiOutcome>
     ]
         .filter(Boolean)
         .join('\n')
-    return callMaas(prompt, 80)
+    return callMaas(prompt, 80, 'verdict')
 }
 
 export interface WeeklyDigest {
@@ -97,15 +115,18 @@ export interface WeeklyDigest {
     freedom: number
     activeDays: number
     ruleText: string
+    persona: PersonaKey
+    traits: PersonaTraits
 }
 
 export async function generateWeekly(digest: WeeklyDigest): Promise<AiOutcome> {
     const prompt = [
         '请根据本周修行数据写一段简短解读，并给出一条下周建议。',
+        toneBrief(digest.persona, digest.traits),
         `本周正念合计：${digest.mindfulness}；逍遥合计：${digest.freedom}；有记录天数：${digest.activeDays}。`,
         '温和、不评判、不制造焦虑，纯文本，120 字以内。'
     ].join('\n')
-    return callMaas(prompt, 120)
+    return callMaas(prompt, 120, 'weekly')
 }
 
 export interface AskDigest {
@@ -114,16 +135,35 @@ export interface AskDigest {
     freedom: number
     completed: number
     emotions: string[]
+    persona: PersonaKey
+    traits: PersonaTraits
 }
 
 export async function generateAsk(digest: AskDigest): Promise<AiOutcome> {
     const prompt = [
         `我的问题：${digest.question}`,
+        toneBrief(digest.persona, digest.traits),
         `仅可参考以下汇总：正念 ${digest.mindfulness}，逍遥 ${digest.freedom}，完成 ${digest.completed} 项。`,
         digest.emotions.length > 0 ? `情绪标签：${digest.emotions.join('、')}。` : '',
         '请温和回应，纯文本，100 字以内，不要追问隐私。'
     ]
         .filter(Boolean)
         .join('\n')
-    return callMaas(prompt, 100)
+    return callMaas(prompt, 100, 'ask')
+}
+
+export interface DailyDigest {
+    persona: PersonaKey
+    traits: PersonaTraits
+    signals: PersonaSignals
+}
+
+export async function generateDaily(digest: DailyDigest): Promise<AiOutcome> {
+    const prompt = [
+        '请写一句温和的「今日寄语」，作为今天给修行者的一句话。',
+        toneBrief(digest.persona, digest.traits),
+        `可参考的近况汇总（只读，不含任何事项标题或正文）：${signalSummary(digest.signals)}。`,
+        '不复述数字，不评判，不催促，纯文本，70 字以内。'
+    ].join('\n')
+    return callMaas(prompt, 70, 'daily')
 }

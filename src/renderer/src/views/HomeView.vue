@@ -19,6 +19,7 @@ import { useTodayStore } from '@/stores/today'
 import { useUiStore } from '@/stores/ui'
 import { useAiStore } from '@/stores/ai'
 import { isWebPlatform } from '@/utils/platform'
+import { personaLabel } from '@/utils/persona'
 import type { InstanceView, RecordsOverview } from '@shared/types/dto'
 import { GREETINGS, INSTANCE_STATUS_LABEL, TARGET_UNIT_LABEL } from '@shared/constants'
 import { formatDateCN } from '@shared/dateUtils'
@@ -115,6 +116,10 @@ onMounted(async () => {
   if (app.today && !today.businessDate) today.hydrate(app.today)
   await today.load(businessDate.value)
   await loadOverview()
+  if (aiVisible.value) {
+    await ai.loadPersona()
+    await ai.daily()
+  }
 })
 </script>
 
@@ -245,6 +250,20 @@ onMounted(async () => {
               <button type="button" class="quick" @click="router.push('/timer')"><IconTimer :size="16" />番茄钟</button>
               <button type="button" class="quick" @click="router.push('/mind/diary/new')"><IconMind :size="16" />写手记</button>
               <button type="button" class="quick" @click="router.push('/records')"><IconRecords :size="16" />修行卷宗</button>
+            </div>
+          </SectionCard>
+
+          <SectionCard v-if="aiVisible" title="今日寄语" subtitle="AI 伴你一日">
+            <div class="daily">
+              <div class="daily__head">
+                <span class="daily__chip">{{ personaLabel(ai.persona) }}</span>
+                <span class="daily__tag">今日一句</span>
+              </div>
+              <p v-if="ai.dailyText" class="daily__text serif">{{ ai.dailyText }}</p>
+              <p v-else-if="ai.loading === 'daily'" class="daily__hint">正在生成今日寄语…</p>
+              <p v-else class="daily__hint">今日寄语暂未生成，稍后再看。</p>
+              <p v-if="ai.dailySource === 'fallback'" class="daily__hint">AI 暂时没有回应，先以规则寄语相伴。</p>
+              <p v-else-if="ai.dailySource === 'cache'" class="daily__hint">今日已生成，读自缓存。</p>
             </div>
           </SectionCard>
 
@@ -807,6 +826,37 @@ onMounted(async () => {
 }
 .ai-verdict__hint {
   margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.daily__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.daily__chip {
+  font-size: var(--fs-2xs);
+  color: var(--green-deep);
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+  border-radius: var(--r-pill);
+  padding: 1px 10px;
+}
+.daily__tag {
+  font-size: var(--fs-2xs);
+  color: var(--muted-2);
+}
+.daily__text {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+  color: var(--ink);
+}
+.daily__hint {
   font-size: var(--fs-2xs);
   color: var(--muted);
 }

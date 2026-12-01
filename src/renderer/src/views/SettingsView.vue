@@ -14,6 +14,8 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 import { useOnlineStore } from '@/stores/online'
+import { useAiStore } from '@/stores/ai'
+import { PERSONA_OPTIONS } from '@/utils/persona'
 import { useRouter } from 'vue-router'
 import { useUiStore } from '@/stores/ui'
 import { DEFAULT_RULES } from '@shared/defaultRules'
@@ -23,6 +25,7 @@ const app = useAppStore()
 const settingsStore = useSettingsStore()
 const ui = useUiStore()
 const online = useOnlineStore()
+const ai = useAiStore()
 const router = useRouter()
 const isWeb = document.documentElement.dataset.platform === 'web'
 
@@ -237,6 +240,7 @@ onMounted(() => {
     profileForm.bio = profile.value.bio
     profileForm.avatarSeed = profile.value.avatarSeed
   }
+  if (isWeb) void ai.loadPersona()
 })
 </script>
 
@@ -411,10 +415,27 @@ onMounted(() => {
           </div>
           <p class="settings-note">规则文件位于数据目录下 rules.json。恢复默认会重写该文件并立即生效，已产生的功德流水与快照不受影响。</p>
           <div class="switch-row">
-            <div><span class="switch-row__label">AI 判词</span><span class="switch-row__desc">本版本未接入，仅作预留</span></div>
+            <div><span class="switch-row__label">AI 助手</span><span class="switch-row__desc">开启后可生成判词、周报、今日寄语与性格倾向</span></div>
             <button type="button" class="switch" role="switch" :aria-checked="boolValue('aiEnabled')" @click="patch({ aiEnabled: !boolValue('aiEnabled') })">
               <span :class="{ 'switch__dot--on': boolValue('aiEnabled') }" class="switch__dot" />
             </button>
+          </div>
+          <div v-if="isWeb && boolValue('aiEnabled')" class="persona-block">
+            <p class="persona-block__title">AI 口吻</p>
+            <div class="persona-pills" role="group" aria-label="选择 AI 口吻">
+              <button
+                v-for="option in PERSONA_OPTIONS"
+                :key="option.value"
+                type="button"
+                class="persona-pill"
+                :class="{ 'persona-pill--active': option.value === ai.persona }"
+                :aria-pressed="option.value === ai.persona"
+                @click="ai.setPersona(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+            <p class="settings-note">口吻会随使用自动微调；此处选择后将更偏向该风格。</p>
           </div>
         </SectionCard>
 
@@ -626,5 +647,32 @@ onMounted(() => {
     break-inside: avoid;
     margin-bottom: var(--gutter);
   }
+}
+.persona-block {
+  margin-top: var(--sp-3);
+}
+.persona-block__title {
+  font-size: var(--fs-note);
+  color: var(--text-2);
+  margin-bottom: var(--sp-2);
+}
+.persona-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.persona-pill {
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-note);
+}
+.persona-pill--active {
+  border-color: var(--green-line);
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-weight: var(--fw-medium);
 }
 </style>
