@@ -554,7 +554,7 @@ export async function createPersistence(opts: { dataDir: string }): Promise<Pers
                 db: redisConfig.db,
                 connectTimeout: 5000,
                 maxRetriesPerRequest: 1,
-                enableOfflineQueue: false,
+                enableOfflineQueue: true,
                 retryStrategy: () => null,
                 lazyConnect: false
             })
