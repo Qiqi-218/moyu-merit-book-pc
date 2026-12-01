@@ -38,7 +38,7 @@
 
 ### 桌面版（归档）
 
-- 从 Releases 下载 `Setup.2.1.4.exe`（安装版）或 `Portable.2.1.4.exe`（便携版）。
+- 从 Releases 下载 `Setup.2.2.0.exe`（安装版）或 `Portable.2.2.0.exe`（便携版）。
 - 默认离线、零网络请求；数据位于系统用户目录的 `data/moyu.json`，可导出 JSON 备份。
 - 2.0 起不再新增功能，协议与网页版保持兼容。
 
@@ -183,6 +183,20 @@ hwict/
 - [联机中继](server/relay/README.md)
 - [网页服务](server/web/README.md)
 - [变更日志](CHANGELOG.md)
+
+## 许可
+
+## AI 能力（网页版）
+
+网页版支持华为云 MaaS 大模型提供的「AI 解读」「AI 周报」「问道」，未配置 Key 时优雅回退。详见 [docs/AI.md](docs/AI.md)。
+
+| AI 判官 | AI 周报 | 问道 |
+| --- | --- | --- |
+| ![](docs/screenshots/ai-verdict.png) | ![](docs/screenshots/ai-weekly.png) | ![](docs/screenshots/ai-ask.png) |
+
+未配置 Key 时回退为规则判词，不阻塞使用：
+
+![](docs/screenshots/ai-fallback.png)
 
 ## 许可
 

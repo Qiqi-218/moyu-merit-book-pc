@@ -17,6 +17,8 @@ import Modal from '@/components/common/Modal.vue'
 import { useAppStore } from '@/stores/app'
 import { useTodayStore } from '@/stores/today'
 import { useUiStore } from '@/stores/ui'
+import { useAiStore } from '@/stores/ai'
+import { isWebPlatform } from '@/utils/platform'
 import type { InstanceView, RecordsOverview } from '@shared/types/dto'
 import { GREETINGS, INSTANCE_STATUS_LABEL, TARGET_UNIT_LABEL } from '@shared/constants'
 import { formatDateCN } from '@shared/dateUtils'
@@ -25,6 +27,8 @@ const router = useRouter()
 const app = useAppStore()
 const today = useTodayStore()
 const ui = useUiStore()
+const ai = useAiStore()
+const aiVisible = computed(() => isWebPlatform() && app.settings?.aiEnabled !== false)
 
 const overview = ref<RecordsOverview | null>(null)
 const detail = ref<InstanceView | null>(null)
@@ -204,6 +208,7 @@ onMounted(async () => {
         <aside class="stack">
           <SectionCard title="今日判词" subtitle="判官落笔">
             <template #actions>
+              <AppButton v-if="aiVisible" variant="ghost" size="sm" :loading="ai.loading === 'verdict'" @click="ai.runVerdict()">AI 解读</AppButton>
               <div class="judge__versions" role="group" aria-label="判词版本">
                 <button type="button" class="judge__version" :class="{ 'judge__version--active': verdictVersion === 'plain' }" @click="verdictVersion = 'plain'">简</button>
                 <button type="button" class="judge__version" :class="{ 'judge__version--active': verdictVersion === 'elegant' }" @click="verdictVersion = 'elegant'">雅</button>
@@ -226,6 +231,10 @@ onMounted(async () => {
                   <span v-if="stats.emotionKinds > 0" class="judge__basis-item">情绪 <b>{{ stats.emotionKinds }}</b> 种</span>
                 </div>
               </div>
+            </div>
+            <div v-if="ai.verdictText" class="ai-verdict">
+              <p class="ai-verdict__text">{{ ai.verdictText }}</p>
+              <p v-if="ai.verdictSource === 'fallback'" class="ai-verdict__hint">AI 暂时没有回应，先以规则判词相伴。</p>
             </div>
             <RouterLink to="/records/archives" class="home__link">往期判词 ›</RouterLink>
           </SectionCard>
@@ -783,5 +792,22 @@ onMounted(async () => {
     max-width: none;
     padding: var(--sp-4);
   }
+}
+.ai-verdict {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+}
+.ai-verdict__text {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+  color: var(--ink);
+}
+.ai-verdict__hint {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
 }
 </style>

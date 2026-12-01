@@ -78,3 +78,13 @@ data/web/
 ## 七、部署
 
 systemd、Node 22、环境变量、HTTPS 与验收见 [部署文档](../../docs/DEPLOYMENT.md)。
+
+## AI 环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `MAAS_BASE_URL` | 空 | 华为云 MaaS 推理基础地址（请请求 `${MAAS_BASE_URL}/chat/completions`，如路径不同请配完整前缀） |
+| `MAAS_API_KEY` | 空 | MaaS API Key（仅服务端使用） |
+| `MAAS_MODEL` | `deepseek-chat` | 模型名 |
+| `MAAS_TIMEOUT_MS` | `25000` | AI 请求超时毫秒 |
+| `MAAS_MOCK` | 空 | 设 `1` 返回固定示例，便于无 Key 验收 |

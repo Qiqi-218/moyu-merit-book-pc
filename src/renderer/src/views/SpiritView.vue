@@ -17,12 +17,23 @@ import HeatGrid from '@/components/charts/HeatGrid.vue'
 import { useAppStore } from '@/stores/app'
 import { useAchievementsStore } from '@/stores/achievements'
 import { useUiStore } from '@/stores/ui'
+import { useAiStore } from '@/stores/ai'
+import { isWebPlatform } from '@/utils/platform'
 import { daysBetween } from '@shared/dateUtils'
 
 const router = useRouter()
 const app = useAppStore()
 const achievements = useAchievementsStore()
 const ui = useUiStore()
+const ai = useAiStore()
+const askInput = ref('')
+const aiVisible = computed(() => isWebPlatform() && app.settings?.aiEnabled !== false)
+async function submitAsk(): Promise<void> {
+  const q = askInput.value.trim()
+  if (q.length < 1 || q.length > 200) return
+  await ai.ask(q)
+  askInput.value = ''
+}
 
 const editOpen = ref(false)
 const saving = ref(false)
@@ -181,6 +192,18 @@ onMounted(async () => {
               <button type="button" @click="router.push('/settings')">数据与备份</button>
               <button type="button" @click="router.push('/settings')">门禁与安全</button>
             </div>
+          </SectionCard>          <SectionCard v-if="aiVisible" title="问道" subtitle="问问你的修行数据">
+            <div class="ask-row">
+              <TextInput v-model="askInput" placeholder="提一个问题（1–200 字）" :maxlength="200" />
+              <AppButton :loading="ai.loading === 'ask'" @click="submitAsk">问</AppButton>
+            </div>
+            <p v-if="ai.error" class="ask-hint">AI 暂时没有回应</p>
+            <ul v-if="ai.askHistory.length" class="ask-history">
+              <li v-for="(item, index) in ai.askHistory" :key="index">
+                <b>{{ item.question }}</b>
+                <span>{{ item.answer }}</span>
+              </li>
+            </ul>
           </SectionCard>
 
           <p class="spirit__footer">版本 {{ app.version?.appVersion ?? '1.0.0' }} · 数据仅存本机</p>
@@ -426,5 +449,40 @@ onMounted(async () => {
 .seed-btn--active {
   border-color: var(--green);
   background: var(--green-soft);
+}
+.ask-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ask-hint {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.ask-history {
+  margin-top: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ask-history li {
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+.ask-history b {
+  color: var(--green-deep);
+  font-weight: var(--fw-medium);
+}
+@media (max-width: 768px) {
+  .ask-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 </style>

@@ -3,9 +3,16 @@ import { emotionIcon } from '@/utils/emotionIcon'
 import { computed, onMounted } from 'vue'
 import { formatShortCN } from '@shared/dateUtils'
 import { useInsightsStore } from '@/stores/insights'
+import { useAppStore } from '@/stores/app'
+import { useAiStore } from '@/stores/ai'
+import { isWebPlatform } from '@/utils/platform'
+import AppButton from '@/components/common/AppButton.vue'
 
 
 const insights = useInsightsStore()
+const app = useAppStore()
+const ai = useAiStore()
+const aiVisible = computed(() => isWebPlatform() && app.settings?.aiEnabled !== false)
 
 const report = computed(() => insights.weekly)
 const hasData = computed(() => Boolean(report.value && report.value.days.length > 0))
@@ -47,11 +54,16 @@ onMounted(() => {
         <h3 class="weekly-card__title serif">本周修行</h3>
         <p class="weekly-card__range">{{ report ? `${report.startDate} — ${report.endDate}` : '正在整理本周记录…' }}</p>
       </div>
+      <AppButton v-if="aiVisible" variant="ghost" size="sm" :loading="ai.loading === 'weekly'" @click="ai.runWeekly()">AI 解读</AppButton>
       <div class="weekly-card__legend" aria-hidden="true">
         <span class="weekly-card__legend-item"><i class="weekly-card__swatch weekly-card__swatch--m" />正念</span>
         <span class="weekly-card__legend-item"><i class="weekly-card__swatch weekly-card__swatch--f" />逍遥</span>
       </div>
     </header>
+    <div v-if="ai.weeklyText || ai.error" class="weekly-ai">
+      <p v-if="ai.weeklyText" class="weekly-ai__text">{{ ai.weeklyText }}</p>
+      <p v-if="ai.error" class="weekly-ai__hint">AI 暂时没有回应</p>
+    </div>
 
     <template v-if="hasData && report">
       <div class="weekly-card__stats">
@@ -394,5 +406,22 @@ onMounted(() => {
   border-radius: var(--r-btn);
   background: var(--surface-2);
   border: 1px dashed var(--line);
+}
+.weekly-ai {
+  margin: var(--sp-3) 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+}
+.weekly-ai__text {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+  color: var(--ink);
+}
+.weekly-ai__hint {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
 }
 </style>

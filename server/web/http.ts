@@ -11,6 +11,7 @@ import type { ServiceContext } from '../../src/main/services/context'
 import type { AuthService, AuthUser } from './auth'
 import type { EventHub } from './events'
 import type { RuntimeManager } from './runtime'
+import { generateVerdict, generateWeekly, generateAsk } from './ai'
 
 const MAX_BODY_BYTES = 1024 * 1024
 const COOKIE_NAME = 'moyu_sid'
@@ -154,6 +155,18 @@ function safeJoin(root: string, requestPath: string): string | null {
 
 export function createHttpServer(deps: ServerDeps): Server {
     const rateLimiter = new IpRateLimiter(10, 60_000)
+    const aiBuckets = new Map<string, { count: number; resetAt: number }>()
+
+    function aiAllowed(uid: string): boolean {
+        const now = Date.now()
+        let bucket = aiBuckets.get(uid)
+        if (!bucket || bucket.resetAt <= now) {
+            bucket = { count: 0, resetAt: now + 60_000 }
+            aiBuckets.set(uid, bucket)
+        }
+        bucket.count += 1
+        return bucket.count <= 6
+    }
     const handlersCache = new Map<string, Record<InvokeChannel, ChannelHandler>>()
 
     function handlersFor(uid: string, ctx: ServiceContext): Record<InvokeChannel, ChannelHandler> {
@@ -318,6 +331,86 @@ export function createHttpServer(deps: ServerDeps): Server {
         sendJson(res, 404, failBody('E_NOT_FOUND', '未找到资源'))
     }
 
+
+    async function aiPrep(req: IncomingMessage, res: ServerResponse): Promise<{ uid: string; rt: Awaited<ReturnType<RuntimeManager['getRuntime']>>; handlers: Record<InvokeChannel, ChannelHandler> } | null> {
+        const user = currentUser(req)
+        if (!user) {
+            sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
+            return null
+        }
+        const len = Number(req.headers['content-length'] ?? 0)
+        if (len > 8192) {
+            sendJson(res, 413, failBody('E_VALIDATION', '请求体过大'))
+            return null
+        }
+        if (!aiAllowed(user.uid)) {
+            sendJson(res, 429, failBody('E_RATE_LIMITED', '请求太频繁，请稍后再试'))
+            return null
+        }
+        const rt = await deps.runtime.getRuntime(user.uid)
+        return { uid: user.uid, rt, handlers: handlersFor(user.uid, rt.ctx) }
+    }
+
+    function logAi(kind: string, source: string, start: number): void {
+        console.error(JSON.stringify({ event: 'ai_call', kind, source, ms: Date.now() - start }))
+    }
+
+    async function handleAiVerdict(req: IncomingMessage, res: ServerResponse): Promise<void> {
+        const prepared = await aiPrep(req, res)
+        if (!prepared) return
+        const start = Date.now()
+        const overview = await prepared.handlers['moyu:records:overview' as InvokeChannel]({ businessDate: prepared.rt.ctx.today() })
+        const rec = (overview.ok ? overview.data : {}) as Record<string, unknown>
+        const delta = rec.todayDelta as { mindfulness?: number; freedom?: number } | undefined
+        const stats = rec.todayStats as { records?: number } | undefined
+        const verdict = rec.verdict as { text?: string } | undefined
+        const ruleText = verdict?.text || `今日正念 ${delta?.mindfulness ?? 0}，逍遥 ${delta?.freedom ?? 0}。且行且住，自在即可。`
+        const result = await generateVerdict({ mindfulness: delta?.mindfulness ?? 0, freedom: delta?.freedom ?? 0, completed: stats?.records ?? 0, emotions: [], title: '', ruleText })
+        const source = result.ok ? 'ai' : 'fallback'
+        logAi('verdict', source, start)
+        sendJson(res, 200, { ok: true, data: { text: result.text || ruleText, source } })
+    }
+
+    async function handleAiWeekly(req: IncomingMessage, res: ServerResponse): Promise<void> {
+        const prepared = await aiPrep(req, res)
+        if (!prepared) return
+        const start = Date.now()
+        const weekly = await prepared.handlers['moyu:insights:weekly' as InvokeChannel](undefined)
+        const data = (weekly.ok ? weekly.data : {}) as Record<string, unknown>
+        const mindfulness = Number((data.totalMindfulness ?? 0))
+        const freedom = Number((data.totalFreedom ?? 0))
+        const activeDays = Number((data.activeDays ?? 0))
+        const ruleText = `本周正念 ${mindfulness}，逍遥 ${freedom}，共记录 ${activeDays} 天。下周挑一件小事专心做一会儿。`
+        const result = await generateWeekly({ mindfulness, freedom, activeDays, ruleText })
+        const source = result.ok ? 'ai' : 'fallback'
+        logAi('weekly', source, start)
+        sendJson(res, 200, { ok: true, data: { text: result.text || ruleText, source } })
+    }
+
+    async function handleAiAsk(req: IncomingMessage, res: ServerResponse): Promise<void> {
+        const prepared = await aiPrep(req, res)
+        if (!prepared) return
+        const start = Date.now()
+        const body = await readJsonBody(req)
+        const question = String(body.question ?? '').trim()
+        if (question.length < 1 || question.length > 200) {
+            sendJson(res, 400, failBody('E_VALIDATION', '问题需在 1–200 字之间'))
+            return
+        }
+        const overview = await prepared.handlers['moyu:records:overview' as InvokeChannel]({ businessDate: prepared.rt.ctx.today() })
+        const rec = (overview.ok ? overview.data : {}) as Record<string, unknown>
+        const totals = rec.totals as { mindfulness?: number; freedom?: number } | undefined
+        const stats = rec.todayStats as { records?: number } | undefined
+        const result = await generateAsk({ question, mindfulness: totals?.mindfulness ?? 0, freedom: totals?.freedom ?? 0, completed: stats?.records ?? 0, emotions: [] })
+        const source = result.ok ? 'ai' : 'fallback'
+        logAi('ask', source, start)
+        if (!result.ok) {
+            sendJson(res, 200, failBody('E_AI_UNAVAILABLE', 'AI 暂时没有回应，稍后再试'))
+            return
+        }
+        sendJson(res, 200, { ok: true, data: { text: result.text ?? '' } })
+    }
+
     async function handleApi(req: IncomingMessage, res: ServerResponse, method: string, pathname: string): Promise<void> {
         if (method === 'POST' && pathname === '/api/auth/register') return handleRegister(req, res)
         if (method === 'POST' && pathname === '/api/auth/login') return handleLogin(req, res)
@@ -325,6 +418,9 @@ export function createHttpServer(deps: ServerDeps): Server {
         if (method === 'GET' && pathname === '/api/auth/me') return handleMe(req, res)
         if (method === 'POST' && pathname === '/api/invoke') return handleInvoke(req, res)
         if (method === 'GET' && pathname === '/api/events') return handleEvents(req, res)
+        if (method === 'POST' && pathname === '/api/ai/verdict') return handleAiVerdict(req, res)
+        if (method === 'POST' && pathname === '/api/ai/weekly') return handleAiWeekly(req, res)
+        if (method === 'POST' && pathname === '/api/ai/ask') return handleAiAsk(req, res)
         sendJson(res, 404, failBody('E_NOT_FOUND', '接口不存在'))
     }
 
