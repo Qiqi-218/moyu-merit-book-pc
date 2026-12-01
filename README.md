@@ -2,7 +2,7 @@
 
 把待办、习惯、专注与情绪，折算成「正念值」与「逍遥值」两项互不抵消的功德，用判词、称号、卷宗与修行房给出温和反馈。
 
-**网页版（主）**：<http://119.3.176.200:3000> —— 浏览器打开，邀请码注册，登录即用。
+**网页版（主）**：演示环境已于 2026-12-01 下线（云资源已释放）。本地启动或自行部署见 [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) 与 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 **桌面版（归档）**：Windows 安装包见 [Releases](https://github.com/Qiqi-218/moyu-merit-book-pc/releases/latest)，保留全部单机能力，但 2.0 起不再新增功能。
 
 ## 一、它是什么
