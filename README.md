@@ -193,6 +193,7 @@ hwict/
 - [联机中继](server/relay/README.md)
 - [网页服务](server/web/README.md)
 - [RDS / Redis 接入](docs/RDS-REDIS.md)
+- [队友使用说明](docs/TEAM_GUIDE.md)
 - [变更日志](CHANGELOG.md)
 
 ## 许可
