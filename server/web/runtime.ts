@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { JsonStore } from '../../src/main/store/jsonStore'
 import { BackupManager } from '../../src/main/store/backupManager'
 import { migrate } from '../../src/main/store/migrator'
+import { repairDocument } from '../../src/main/store/repair'
 import { ServiceContext } from '../../src/main/services/context'
 import { ensureRulesFile } from '../../src/main/services/rulesService'
 import type { AuthService } from './auth'
@@ -48,6 +49,15 @@ export class RuntimeManager {
         const loaded = await store.load()
         const migrated = migrate(loaded)
         if (migrated !== loaded) await store.replace(migrated)
+        try {
+            const repaired = repairDocument(store.document)
+            if (repaired.changed) {
+                await store.replace(repaired.doc)
+                console.error(JSON.stringify({ event: 'repair_applied' }))
+            }
+        } catch (error) {
+            console.error(JSON.stringify({ event: 'repair_failed', message: error instanceof Error ? error.message : String(error) }))
+        }
         await ensureRulesFile(store.dataDir, this.config.rulesPath)
         const backup = new BackupManager(baseDir, 30)
         const emit = (channel: string, payload: unknown): void => {

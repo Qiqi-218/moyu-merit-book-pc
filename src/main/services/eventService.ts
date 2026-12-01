@@ -8,6 +8,7 @@ import { generateInstancesForDate } from '../domain/instanceGenerator'
 import { buildInstanceView } from '../domain/aggregates'
 import { computeProgress } from '../domain/progress'
 import { createId } from '../utils/id'
+import { repairDocument } from '../store/repair'
 import type { ServiceContext } from './context'
 import { errorToFail } from './helpers'
 
@@ -176,16 +177,40 @@ export async function changeEventStatus(ctx: ServiceContext, id: string, status:
     const existing = ctx.doc.events.find((item) => item.id === id && item.deletedAt === null)
     if (!existing) return fail('E_NOT_FOUND', '没有找到这个事项')
     try {
-        const next = await ctx.commit((draft) => {
+        const outcome = await ctx.commit((draft) => {
             const event = draft.events.find((item) => item.id === id)
             if (!event) throw new Error('event missing')
             event.status = status
             event.updatedAt = ctx.nowIso()
+
+            let snapshotChanged = false
+            // 暂停或结束时清理未完成课业（保留已完成历史），恢复 active 时只更新状态
+            if (status !== 'active') {
+                const removedInstanceIds = new Set(
+                    draft.instances.filter((item) => item.eventId === id && item.completedAt === null).map((item) => item.id)
+                )
+                if (removedInstanceIds.size > 0) {
+                    draft.instances = draft.instances.filter((item) => !removedInstanceIds.has(item.id))
+                    draft.timerSessions = draft.timerSessions.filter((item) => item.instanceId === null || !removedInstanceIds.has(item.instanceId))
+                }
+                const repaired = repairDocument(draft)
+                if (repaired.changed) {
+                    draft.instances = repaired.doc.instances
+                    draft.activities = repaired.doc.activities
+                    draft.timerSessions = repaired.doc.timerSessions
+                    draft.ledgerEntries = repaired.doc.ledgerEntries
+                    draft.snapshots = repaired.doc.snapshots
+                }
+                snapshotChanged = repaired.affectedDates.length > 0
+            }
+
             ctx.logChange('event', event.id, 'update', existing.status, status)
-            return event
+            return { event, snapshotChanged }
         })
         ctx.broadcast('events')
-        return ok(buildDetail(ctx, next))
+        ctx.broadcast('instances')
+        if (outcome.snapshotChanged) ctx.broadcast('settlement')
+        return ok(buildDetail(ctx, outcome.event))
     } catch (error) {
         return errorToFail('event', error)
     }
@@ -196,16 +221,38 @@ export async function removeEvent(ctx: ServiceContext, id: string, confirm: bool
     const existing = ctx.doc.events.find((item) => item.id === id && item.deletedAt === null)
     if (!existing) return fail('E_NOT_FOUND', '没有找到这个事项')
     try {
-        await ctx.commit((draft) => {
+        const outcome = await ctx.commit((draft) => {
             const event = draft.events.find((item) => item.id === id)
             if (!event) throw new Error('event missing')
+            // 软删除事项：保留历史统计与卷宗
             event.deletedAt = ctx.nowIso()
             event.status = 'ended'
             event.updatedAt = ctx.nowIso()
+
+            // 删除该事项未完成的实例（completedAt === null），已完成的实例保留
+            const removedInstanceIds = new Set(
+                draft.instances.filter((item) => item.eventId === id && item.completedAt === null).map((item) => item.id)
+            )
+            if (removedInstanceIds.size > 0) {
+                draft.instances = draft.instances.filter((item) => !removedInstanceIds.has(item.id))
+                draft.timerSessions = draft.timerSessions.filter((item) => item.instanceId === null || !removedInstanceIds.has(item.instanceId))
+            }
+
+            // 兜底清理由此产生的孤儿活动/孤儿计时/关联流水，并重算受影响日期的快照
+            const repaired = repairDocument(draft)
+            if (repaired.changed) {
+                draft.instances = repaired.doc.instances
+                draft.activities = repaired.doc.activities
+                draft.timerSessions = repaired.doc.timerSessions
+                draft.ledgerEntries = repaired.doc.ledgerEntries
+                draft.snapshots = repaired.doc.snapshots
+            }
             ctx.logChange('event', event.id, 'delete', event.title, null)
+            return { snapshotChanged: repaired.affectedDates.length > 0 }
         })
         ctx.broadcast('events')
         ctx.broadcast('instances')
+        if (outcome.snapshotChanged) ctx.broadcast('settlement')
         return ok(undefined)
     } catch (error) {
         return errorToFail('event', error)

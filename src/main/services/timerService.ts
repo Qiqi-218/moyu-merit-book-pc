@@ -64,6 +64,9 @@ export async function startTimer(ctx: ServiceContext, input: TimerStartInput): P
     if (input.instanceId) {
         const instance = ctx.instance(input.instanceId)
         if (!instance) return fail('E_NOT_FOUND', '没有找到这条课业')
+        const event = ctx.event(instance.eventId)
+        if (!event || event.deletedAt !== null) return fail('E_NOT_FOUND', '事项已不可用')
+        if (event.status !== 'active') return fail('E_VALIDATION', '事项已暂停或结束，暂不能打卡')
     }
     try {
         const now = ctx.nowIso()

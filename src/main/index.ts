@@ -8,6 +8,7 @@ import { JsonStore } from './store/jsonStore'
 import { BackupManager } from './store/backupManager'
 import { StoreError } from './store/errors'
 import { migrate } from './store/migrator'
+import { repairDocument } from './store/repair'
 import { initLogger, logger } from './utils/logger'
 import { nowIso } from './utils/time'
 import { ensureRulesFile, loadRules } from './services/rulesService'
@@ -134,6 +135,17 @@ async function init(): Promise<void> {
             return
         }
         throw error
+    }
+
+    try {
+        const repaired = repairDocument(store.document)
+        if (repaired.changed) {
+            await store.replace(repaired.doc)
+            logger.info('startup', '已修复历史数据中的孤儿课业与相关记录')
+        }
+        doc = store.document
+    } catch (error) {
+        logger.error('startup', `数据修复失败，已跳过：${error instanceof Error ? error.message : String(error)}`)
     }
 
     const defaultRulesPath = join(resources, 'rules', 'default-rules.json')

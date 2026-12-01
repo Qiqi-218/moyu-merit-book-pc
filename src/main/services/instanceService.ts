@@ -12,9 +12,11 @@ import { errorToFail } from './helpers'
 export function listByDate(ctx: ServiceContext, date: BusinessDate): Result<InstanceView[]> {
     const dayWindow = ctx.dayWindow(date)
     const items = ctx.doc.instances.filter((instance) => {
-        if (instance.businessDate === date) return true
         const event = ctx.event(instance.eventId)
-        if (!event || event.kind !== 'habit') return false
+        // 兜底：事件已删除或非 active（暂停/结束）的实例不再展示
+        if (!event || event.deletedAt !== null || event.status !== 'active') return false
+        if (instance.businessDate === date) return true
+        if (event.kind !== 'habit') return false
         if (instance.status === 'shelved' || instance.status === 'skipped') return false
         return compareDate(instance.businessDate, date) < 0 && instance.windowEnd > dayWindow.start
     })

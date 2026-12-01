@@ -140,6 +140,7 @@ export async function checkIn(ctx: ServiceContext, input: CheckInInput): Promise
     if (!instance) return fail('E_NOT_FOUND', '没有找到这条课业')
     const event = ctx.event(instance.eventId)
     if (!event || event.deletedAt !== null) return fail('E_NOT_FOUND', '事项已不可用')
+    if (event.status !== 'active') return fail('E_VALIDATION', '事项已暂停或结束，暂不能打卡')
     if (event.kind === 'principle') return fail('E_FORBIDDEN', '原则只作参照，不能打卡')
     if (instance.status === 'shelved' || instance.status === 'skipped') return fail('E_VALIDATION', '请先取消搁置或跳过')
     if (instance.targetUnit === 'minutes' && !input.durationSeconds) {
