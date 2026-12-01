@@ -16,13 +16,13 @@ const ui = useUiStore()
 <style scoped>
 .toast-stack {
   position: fixed;
-  top: calc(var(--titlebar-h) + 16px);
+  top: calc(var(--titlebar-h) + var(--sp-3));
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   align-items: center;
   pointer-events: none;
 }
@@ -30,16 +30,16 @@ const ui = useUiStore()
 .toast {
   min-width: 240px;
   max-width: 460px;
-  padding: 10px 18px;
-  border-radius: var(--r-pill);
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--r-sm);
   background: var(--ink);
   color: var(--surface);
-  box-shadow: var(--shadow-pop);
-  animation: toast-in var(--t-base) var(--ease);
+  box-shadow: var(--shadow-2);
+  animation: toast-in var(--dur-2) var(--ease-out);
 }
 
 .toast--success {
-  background: var(--green-deep);
+  background: var(--green-600);
 }
 
 .toast--error {
@@ -47,13 +47,25 @@ const ui = useUiStore()
 }
 
 .toast__message {
-  font-size: var(--fs-note);
-  letter-spacing: 0.02em;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.01em;
 }
 
 .toast__hint {
-  margin-top: 2px;
-  font-size: var(--fs-micro);
-  opacity: 0.75;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  opacity: 0.78;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 </style>

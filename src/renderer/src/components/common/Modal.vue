@@ -57,7 +57,7 @@ onUnmounted(() => {
   inset: 0;
   z-index: var(--z-modal);
   background: var(--overlay);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,25 +71,30 @@ onUnmounted(() => {
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-pop);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
   overflow: hidden;
-  animation: fade-in var(--t-base) var(--ease);
+  animation: modal-in var(--dur-2) var(--ease-out);
 }
 
 .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--sp-4) var(--sp-5) var(--sp-2);
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-5) var(--sp-2);
 }
 
 .modal-close {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   color: var(--muted);
-  font-size: 18px;
+  font-size: 20px;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 
 .modal-close:hover {
@@ -101,8 +106,8 @@ onUnmounted(() => {
   padding: var(--sp-2) var(--sp-5) var(--sp-4);
   overflow-y: auto;
   color: var(--text-2);
-  font-size: var(--fs-body);
-  line-height: 1.7;
+  font-size: var(--fs-base);
+  line-height: var(--lh-relaxed);
 }
 
 .modal-foot {
@@ -110,5 +115,16 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-5) var(--sp-5);
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 </style>

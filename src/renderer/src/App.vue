@@ -227,7 +227,11 @@ onUnmounted(() => {
       <SideBar v-if="!bare" :class="{ 'sidebar--open': ui.navOpen }" />
       <div v-if="!bare && ui.navOpen" class="nav-mask" @click="ui.closeNav()" />
       <main class="main-area" aria-label="主内容区">
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <Transition name="page" mode="out-in">
+            <component :is="Component" :key="route.fullPath" />
+          </Transition>
+        </RouterView>
       </main>
     </div>
 
@@ -265,6 +269,20 @@ onUnmounted(() => {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.page-enter-active,
+.page-leave-active {
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.page-leave-to {
+  opacity: 0;
 }
 
 .nav-mask {

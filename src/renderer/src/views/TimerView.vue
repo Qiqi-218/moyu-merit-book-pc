@@ -266,7 +266,7 @@ onUnmounted(() => {
 
         <SectionCard title="计时">
           <div class="timer-center">
-            <div class="ring">
+            <div class="ring" :class="{ 'ring--running': isRunning }">
               <svg viewBox="0 0 360 360" class="ring__svg" aria-hidden="true">
                 <circle cx="180" cy="180" :r="radius" fill="none" stroke="var(--line-soft)" stroke-width="10" />
                 <circle
@@ -326,37 +326,6 @@ onUnmounted(() => {
 
             <p class="timer__note">退出本页不会丢失计时；结束计时不会自动完成事项。</p>
 
-            <div class="timer__ambient">
-              <div class="timer__ambient-head">
-                <span class="timer__ambient-label">环境音</span>
-                <span class="timer__ambient-hint">本地合成 · 无音频文件</span>
-              </div>
-              <div class="timer__ambient-body">
-                <div class="timer__ambient-kinds">
-                  <button
-                    v-for="key in AMBIENT_KINDS"
-                    :key="key"
-                    type="button"
-                    class="timer__ambient-btn"
-                    :class="{ 'timer__ambient-btn--active': ambient.kind.value === key }"
-                    :aria-pressed="ambient.kind.value === key"
-                    @click="ambient.setKind(key)"
-                  >
-                    {{ AMBIENT_LABELS[key] }}
-                  </button>
-                </div>
-                <input
-                  class="timer__ambient-volume"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  :value="ambient.volume.value"
-                  aria-label="环境音音量"
-                  @input="onAmbientVolume"
-                />
-              </div>
-            </div>
           </div>
         </SectionCard>
 
@@ -373,6 +342,34 @@ onUnmounted(() => {
               </li>
               <li v-if="recent.length === 0" class="muted">还没有计时记录。</li>
             </ul>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="环境音" subtitle="本地合成 · 无音频文件">
+          <div class="timer__ambient-body">
+            <div class="timer__ambient-kinds">
+              <button
+                v-for="key in AMBIENT_KINDS"
+                :key="key"
+                type="button"
+                class="timer__ambient-btn"
+                :class="{ 'timer__ambient-btn--active': ambient.kind.value === key }"
+                :aria-pressed="ambient.kind.value === key"
+                @click="ambient.setKind(key)"
+              >
+                {{ AMBIENT_LABELS[key] }}
+              </button>
+            </div>
+            <input
+              class="timer__ambient-volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              :value="ambient.volume.value"
+              aria-label="环境音音量"
+              @input="onAmbientVolume"
+            />
           </div>
         </SectionCard>
       </div>
@@ -401,13 +398,38 @@ onUnmounted(() => {
 .timer-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--sp-4);
+  gap: var(--gutter);
+  align-items: stretch;
 }
 
 @media (min-width: 1200px) {
   .timer-grid {
     grid-template-columns: 280px minmax(0, 1fr) 280px;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .timer-grid > .section-card {
+    height: 100%;
+  }
+
+  .timer-grid > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .timer-grid > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .timer-grid > :nth-child(3) {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .timer-grid > :nth-child(4) {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 
@@ -458,9 +480,25 @@ onUnmounted(() => {
 
 .ring {
   position: relative;
-  width: 360px;
-  height: 360px;
+  width: 300px;
+  height: 300px;
   max-width: 100%;
+}
+
+.ring--running .ring__svg {
+  animation: ring-breathe 3.6s var(--ease-in-out) infinite;
+}
+
+@keyframes ring-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.015);
+    opacity: 0.94;
+  }
 }
 
 .ring__svg {

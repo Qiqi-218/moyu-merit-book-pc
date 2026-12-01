@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/layout/PageHeader.vue'
 import SectionCard from '@/components/common/SectionCard.vue'
-import DualValueCard from '@/components/common/DualValueCard.vue'
+
 import AppButton from '@/components/common/AppButton.vue'
 import Badge from '@/components/common/Badge.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
@@ -78,14 +78,21 @@ onMounted(async () => {
     <div class="page-content">
       <div class="two-col records-grid">
         <div class="stack">
-          <DualValueCard
-            :mindfulness="records.overview?.totals.mindfulness ?? 0"
-            :freedom="records.overview?.totals.freedom ?? 0"
-            :delta-m="records.overview?.todayDelta.mindfulness ?? 0"
-            :delta-f="records.overview?.todayDelta.freedom ?? 0"
-            :sample="records.overview?.demoFlag ?? false"
-            large
-          />
+          <SectionCard title="今日修行" subtitle="正念与逍遥，今日各积一分">
+            <div class="records-dual">
+              <div class="records-dual__side records-dual__side--mind">
+                <span class="records-dual__label">正念</span>
+                <span class="records-dual__num mono">{{ records.overview?.totals.mindfulness ?? 0 }}</span>
+                <span class="records-dual__delta">今日 {{ (records.overview?.todayDelta.mindfulness ?? 0) >= 0 ? '+' : '' }}{{ records.overview?.todayDelta.mindfulness ?? 0 }}</span>
+              </div>
+              <span class="records-dual__divider" aria-hidden="true" />
+              <div class="records-dual__side records-dual__side--free">
+                <span class="records-dual__label">逍遥</span>
+                <span class="records-dual__num mono">{{ records.overview?.totals.freedom ?? 0 }}</span>
+                <span class="records-dual__delta">今日 {{ (records.overview?.todayDelta.freedom ?? 0) >= 0 ? '+' : '' }}{{ records.overview?.todayDelta.freedom ?? 0 }}</span>
+              </div>
+            </div>
+          </SectionCard>
 
           <WeeklyReportCard />
 
@@ -139,6 +146,14 @@ onMounted(async () => {
               <AppButton variant="text" size="sm" @click="polished = !polished">{{ polished ? '看简版' : '润色判词' }}</AppButton>
               <AppButton variant="ghost" size="sm" :loading="records.settling" @click="settle">每日结算</AppButton>
             </div>
+            <div class="records-verdict__foot">
+              <div class="records-tags">
+                <span class="records-tag">记录 {{ stats.records }} 笔</span>
+                <span class="records-tag">专注 {{ stats.focusMinutes }} 分</span>
+                <span class="records-tag">情绪 {{ stats.emotionKinds }} 种</span>
+              </div>
+              <RouterLink to="/records/archives" class="records-more">往期判词 ›</RouterLink>
+            </div>
             <p class="muted records-verdict__note">{{ dateText }}</p>
           </SectionCard>
 
@@ -165,6 +180,103 @@ onMounted(async () => {
 
 .records-side .records-verdict {
   flex: 1 1 auto;
+}
+
+.records-dual {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+}
+
+.records-dual__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.records-dual__label {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.records-dual__num {
+  font-size: var(--fs-display);
+  line-height: 1.05;
+  font-weight: var(--fw-semibold);
+}
+
+.records-dual__side--mind .records-dual__num {
+  color: var(--green-700);
+}
+
+.records-dual__side--free .records-dual__num {
+  color: var(--gold-deep);
+}
+
+.records-dual__delta {
+  align-self: flex-start;
+  font-size: var(--fs-2xs);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+}
+
+.records-dual__side--mind .records-dual__delta {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.records-dual__side--free .records-dual__delta {
+  color: var(--gold-deep);
+  background: var(--gold-soft);
+}
+
+.records-dual__divider {
+  align-self: stretch;
+  width: 1px;
+  background: var(--line);
+}
+
+.records-verdict {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.records-verdict__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.records-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.records-tag {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+
+.records-more {
+  font-size: var(--fs-sm);
+  color: var(--green-deep);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .spark-legend {

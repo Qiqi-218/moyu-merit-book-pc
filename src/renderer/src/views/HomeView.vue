@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import PageHeader from '@/components/layout/PageHeader.vue'
 import FarMountainSvg from '@/components/layout/FarMountainSvg.vue'
 import SealLogo from '@/components/layout/SealLogo.vue'
-import DualValueCard from '@/components/common/DualValueCard.vue'
 import SectionCard from '@/components/common/SectionCard.vue'
 import ProgressBar from '@/components/common/ProgressBar.vue'
 import AppButton from '@/components/common/AppButton.vue'
@@ -116,33 +115,42 @@ onMounted(async () => {
     <PageHeader title="修身" subtitle="今日修行，自在随心">
       <template #actions>
         <span class="home__date">{{ dateText }}</span>
-        <AppButton variant="ghost" size="sm" @click="ui.openQuickNote()">速记</AppButton>
         <span class="home__shortcut">Ctrl+Shift+S 速记 · Ctrl+K 命令面板</span>
+        <AppButton variant="ghost" size="sm" @click="ui.openQuickNote()">速记</AppButton>
       </template>
     </PageHeader>
 
     <div class="page-content">
       <section class="hero">
-        <div class="hero__art"><FarMountainSvg height="220px" /></div>
+        <div class="hero__art"><FarMountainSvg height="190px" /></div>
         <div class="hero__text">
           <p class="hero__brand">摸鱼功德簿 · MOYU MERIT BOOK</p>
           <p class="hero__greeting">{{ greeting }}</p>
           <h2 class="hero__quote serif">心随境转是凡夫，境随心转是圣贤</h2>
           <p class="hero__meta">今日课业 {{ completedCount }} / {{ totalCount }} 已了</p>
         </div>
-        <div class="hero__seal"><SealLogo :size="56" /></div>
+        <div class="hero__seal"><SealLogo :size="52" /></div>
       </section>
+
+      <SectionCard title="今日修行" subtitle="正念与逍遥，今日各积一分" class="home-value">
+        <div class="tv">
+          <div class="tv__side tv__side--mind">
+            <span class="tv__label">正念</span>
+            <span class="tv__num mono">{{ totals.mindfulness }}</span>
+            <span class="tv__delta">今日 {{ deltas.m >= 0 ? '+' : '' }}{{ deltas.m }}</span>
+          </div>
+          <span class="tv__divider" aria-hidden="true" />
+          <div class="tv__side tv__side--free">
+            <span class="tv__label">逍遥</span>
+            <span class="tv__num mono">{{ totals.freedom }}</span>
+            <span class="tv__delta">今日 {{ deltas.f >= 0 ? '+' : '' }}{{ deltas.f }}</span>
+          </div>
+          <Badge v-if="sample" variant="sample" class="tv__sample">示例</Badge>
+        </div>
+      </SectionCard>
 
       <div class="two-col home__grid">
         <div class="stack">
-          <DualValueCard
-            :mindfulness="totals.mindfulness"
-            :freedom="totals.freedom"
-            :delta-m="deltas.m"
-            :delta-f="deltas.f"
-            :sample="sample"
-          />
-
           <SectionCard title="今日课业" subtitle="打卡即记，勿求圆满">
             <template #actions>
               <RouterLink to="/events" class="home__link">全部 ›</RouterLink>
@@ -167,30 +175,9 @@ onMounted(async () => {
                   <span class="lesson__progress">{{ item.progressValue }} / {{ item.targetValue }} {{ unitOf(item) }}</span>
                 </div>
                 <div class="lesson__action" @click.stop>
-                  <AppButton
-                    v-if="item.status === 'completed'"
-                    variant="text"
-                    size="sm"
-                    @click="undo(item)"
-                  >
-                    已了 · 撤销
-                  </AppButton>
-                  <AppButton
-                    v-else-if="item.targetUnit === 'minutes'"
-                    variant="ghost"
-                    size="sm"
-                    @click="goTimer(item)"
-                  >
-                    计时
-                  </AppButton>
-                  <AppButton
-                    v-else
-                    size="sm"
-                    :loading="today.pendingId === item.id"
-                    @click="check(item)"
-                  >
-                    打卡
-                  </AppButton>
+                  <AppButton v-if="item.status === 'completed'" variant="text" size="sm" @click="undo(item)">已了 · 撤销</AppButton>
+                  <AppButton v-else-if="item.targetUnit === 'minutes'" variant="ghost" size="sm" @click="goTimer(item)">计时</AppButton>
+                  <AppButton v-else size="sm" :loading="today.pendingId === item.id" @click="check(item)">打卡</AppButton>
                 </div>
               </li>
             </ul>
@@ -198,6 +185,15 @@ onMounted(async () => {
             <div v-if="missing > 0" class="missing-notice">
               <span>还有 {{ missing }} 桩事项未生成今日课业</span>
               <button type="button" class="missing-notice__action" @click="generate">生成今日课业 →</button>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="今日摘要" subtitle="今天走过的痕迹">
+            <div class="summary-grid">
+              <div class="summary-item"><strong>{{ stats.records }}</strong><span>记录</span></div>
+              <div class="summary-item"><strong>{{ stats.focusMinutes }}</strong><span>专注分钟</span></div>
+              <div class="summary-item"><strong>{{ stats.restMinutes }}</strong><span>休息分钟</span></div>
+              <div class="summary-item"><strong>{{ stats.emotionKinds }}</strong><span>情绪种数</span></div>
             </div>
           </SectionCard>
         </div>
@@ -242,16 +238,7 @@ onMounted(async () => {
             <RouterLink to="/records/archives" class="home__link">往期判词 ›</RouterLink>
           </SectionCard>
 
-          <SectionCard title="今日摘要">
-            <div class="summary-grid">
-              <div class="summary-item"><strong>{{ stats.records }}</strong><span>记录</span></div>
-              <div class="summary-item"><strong>{{ stats.focusMinutes }}</strong><span>专注分钟</span></div>
-              <div class="summary-item"><strong>{{ stats.restMinutes }}</strong><span>休息分钟</span></div>
-              <div class="summary-item"><strong>{{ stats.emotionKinds }}</strong><span>情绪种数</span></div>
-            </div>
-          </SectionCard>
-
-          <SectionCard title="快捷入口">
+          <SectionCard title="快捷入口" subtitle="常用去处">
             <div class="quick-grid">
               <button type="button" class="quick" @click="router.push('/events')"><span aria-hidden="true">🗂</span>修行事项</button>
               <button type="button" class="quick" @click="router.push('/timer')"><span aria-hidden="true">⏳</span>番茄钟</button>
@@ -284,12 +271,12 @@ onMounted(async () => {
 
 <style scoped>
 .home__date {
-  font-size: var(--fs-note);
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
 .home__shortcut {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted-2);
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
@@ -298,12 +285,12 @@ onMounted(async () => {
 
 .hero {
   position: relative;
-  height: 220px;
-  border-radius: 20px;
+  height: 190px;
+  border-radius: var(--r-lg);
   overflow: hidden;
   background: var(--green-soft);
   border: 1px solid var(--green-line);
-  margin-bottom: var(--sp-5);
+  margin-bottom: var(--gutter);
 }
 
 .hero__art {
@@ -315,8 +302,15 @@ onMounted(async () => {
 .hero__text {
   position: relative;
   z-index: 1;
-  padding: var(--sp-5);
+  padding: var(--sp-5) var(--sp-6);
   max-width: 620px;
+}
+
+.hero__brand {
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  margin-bottom: var(--sp-1);
 }
 
 .hero__greeting {
@@ -327,11 +321,12 @@ onMounted(async () => {
 
 .hero__quote {
   margin-top: var(--sp-2);
-  font-size: 30px;
-  line-height: 1.5;
+  font-family: var(--font-serif);
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-snug);
   color: var(--ink);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.03em;
 }
 
 .hero__meta {
@@ -344,6 +339,78 @@ onMounted(async () => {
   position: absolute;
   right: var(--sp-5);
   bottom: var(--sp-4);
+}
+
+.home-value {
+  margin-bottom: var(--gutter);
+}
+
+.tv {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+}
+
+.tv__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.tv__label {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.tv__num {
+  font-size: var(--fs-display);
+  line-height: 1.05;
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+
+.tv__side--mind .tv__num {
+  color: var(--green-700);
+}
+
+.tv__side--free .tv__num {
+  color: var(--gold-deep);
+}
+
+.tv__side--mind .tv__delta {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.tv__side--free .tv__delta {
+  color: var(--gold-deep);
+  background: var(--gold-soft);
+}
+
+.tv__delta {
+  font-size: var(--fs-2xs);
+  color: var(--green-deep);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--green-soft);
+}
+
+.tv__divider {
+  align-self: stretch;
+  width: 1px;
+  background: var(--line);
+}
+
+.tv__sample {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 .home__grid {
@@ -373,13 +440,13 @@ onMounted(async () => {
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-1);
-  border-radius: var(--r-btn);
+  border-radius: var(--r-sm);
   cursor: pointer;
-  transition: background var(--t-fast) var(--ease);
+  transition: background var(--dur-1) var(--ease-out);
 }
 
 .lesson:hover {
-  background: rgba(79, 122, 98, 0.04);
+  background: var(--surface-2);
 }
 
 .lesson__seal {
@@ -389,9 +456,9 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   font-family: var(--font-serif);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   background: var(--green-soft);
   color: var(--green-deep);
   border: 1px solid var(--green-line);
@@ -408,7 +475,7 @@ onMounted(async () => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .lesson__top {
@@ -419,17 +486,17 @@ onMounted(async () => {
 }
 
 .lesson__title {
-  font-size: var(--fs-body);
+  font-size: var(--fs-base);
   color: var(--ink);
 }
 
 .lesson__status {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted);
 }
 
 .lesson__progress {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted-2);
 }
 
@@ -470,10 +537,11 @@ onMounted(async () => {
 }
 
 .verdict__text {
-  font-size: 19px;
-  line-height: 1.8;
+  font-family: var(--font-serif);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-relaxed);
   color: var(--ink);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
 }
 
 .judge {
@@ -511,10 +579,9 @@ onMounted(async () => {
   width: 26px;
   height: 22px;
   border-radius: var(--r-pill);
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted);
   font-family: var(--font-serif);
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
 .judge__version--active {
@@ -525,12 +592,12 @@ onMounted(async () => {
 .judge__basis {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-1);
   margin-top: var(--sp-2);
 }
 
 .judge__basis-item {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted);
   padding: 3px 9px;
   border-radius: var(--r-pill);
@@ -540,32 +607,33 @@ onMounted(async () => {
 
 .judge__basis-item b {
   color: var(--green-deep);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   margin-left: 2px;
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sp-2);
 }
 
 .summary-item {
   display: flex;
   flex-direction: column;
+  gap: var(--sp-1);
   padding: var(--sp-2);
-  border-radius: var(--r-btn);
+  border-radius: var(--r-sm);
   background: var(--surface-2);
 }
 
 .summary-item strong {
-  font-family: var(--font-serif);
-  font-size: 22px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
   color: var(--green-deep);
 }
 
 .summary-item span {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted);
 }
 
@@ -581,12 +649,12 @@ onMounted(async () => {
   gap: var(--sp-1);
   height: 44px;
   padding: 0 var(--sp-2);
-  border-radius: var(--r-btn);
+  border-radius: var(--r-sm);
   background: var(--surface-2);
   border: 1px solid var(--line-soft);
   color: var(--text-2);
-  font-size: var(--fs-note);
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  font-size: var(--fs-sm);
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 
 .quick:hover {
@@ -596,7 +664,7 @@ onMounted(async () => {
 
 .home__footer {
   text-align: center;
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--muted-2);
   letter-spacing: 0.08em;
 }
@@ -610,23 +678,27 @@ onMounted(async () => {
 .detail__row {
   display: flex;
   justify-content: space-between;
-  font-size: var(--fs-body);
+  font-size: var(--fs-base);
   color: var(--muted);
 }
 
 .detail__row strong {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
-.hero__brand {
-  font-size: var(--fs-micro);
-  letter-spacing: 0.18em;
-  color: var(--muted);
-  margin-bottom: var(--sp-1);
+@media (max-width: 1199px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
+  .home__date,
+  .home__shortcut {
+    display: none;
+  }
+
   .hero {
     height: auto;
     min-height: 180px;
@@ -634,13 +706,12 @@ onMounted(async () => {
   }
 
   .hero__text {
-    padding: var(--sp-4) var(--sp-4) var(--sp-6);
+    padding: var(--sp-4);
     max-width: none;
   }
 
   .hero__quote {
-    font-size: 22px;
-    line-height: 1.5;
+    font-size: var(--fs-xl);
   }
 
   .hero__seal {
@@ -653,8 +724,12 @@ onMounted(async () => {
     height: 44px;
   }
 
-  .home__shortcut {
-    display: none;
+  .tv__num {
+    font-size: var(--fs-3xl);
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

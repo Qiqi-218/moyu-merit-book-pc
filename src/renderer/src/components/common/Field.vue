@@ -23,29 +23,32 @@ withDefaults(defineProps<{ label: string; hint?: string; error?: string; require
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .field__label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: var(--fs-note);
-  color: var(--muted);
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
 }
 
 .field__required {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-regular);
   color: var(--danger);
 }
 
 .field__error {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
   color: var(--danger);
 }
 
 .field__hint {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-snug);
   color: var(--muted-2);
 }
 </style>

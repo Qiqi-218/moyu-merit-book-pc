@@ -1,3 +1,5 @@
+/* 基础样式 · 纸墨修行（2.1.0） */
+
 *,
 *::before,
 *::after {
@@ -20,12 +22,12 @@ body {
     overflow: hidden;
     background-color: var(--bg);
     background-image:
-        radial-gradient(circle at 12% 8%, rgba(183, 134, 76, 0.04), transparent 42%),
-        radial-gradient(circle at 88% 82%, rgba(79, 122, 98, 0.045), transparent 48%);
+        radial-gradient(circle at 12% 8%, rgba(183, 134, 76, 0.045), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(79, 122, 98, 0.05), transparent 48%);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: var(--fs-body);
-    line-height: 1.65;
+    font-size: var(--fs-base);
+    line-height: var(--lh-normal);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
@@ -36,7 +38,7 @@ body::before {
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    opacity: 0.025;
+    opacity: 0.022;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E");
 }
 
@@ -46,12 +48,48 @@ body::before {
     height: 100%;
 }
 
+/* 排版基线 */
 h1,
 h2,
 h3,
 h4,
 p {
     margin: 0;
+}
+
+h1 {
+    font-family: var(--font-serif);
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-tight);
+    letter-spacing: 0.02em;
+    color: var(--ink);
+}
+
+h2 {
+    font-family: var(--font-serif);
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-snug);
+    color: var(--ink);
+}
+
+h3 {
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+    line-height: var(--lh-snug);
+    color: var(--ink);
+}
+
+h4 {
+    font-size: var(--fs-md);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-snug);
+    color: var(--ink);
+}
+
+p {
+    line-height: var(--lh-normal);
 }
 
 button,
@@ -80,8 +118,9 @@ ul {
 }
 
 :focus-visible {
-    outline: 2px solid var(--green);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--r-xs);
 }
 
 ::selection {
@@ -89,6 +128,7 @@ ul {
     color: var(--green-deep);
 }
 
+/* 滚动条 */
 ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -111,6 +151,7 @@ ul {
     background: transparent;
 }
 
+/* 文本工具类 */
 .serif {
     font-family: var(--font-serif);
     letter-spacing: 0.03em;
@@ -133,18 +174,20 @@ ul {
 
 .page-title {
     font-family: var(--font-serif);
-    font-size: var(--fs-page);
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.02em;
     color: var(--ink);
-    line-height: 1.3;
+    line-height: var(--lh-tight);
 }
 
 .card-title {
     font-family: var(--font-serif);
-    font-size: var(--fs-card);
-    font-weight: 600;
-    letter-spacing: 0.03em;
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.02em;
+    line-height: var(--lh-snug);
+    color: var(--ink);
 }
 
 .sr-only {
@@ -167,18 +210,12 @@ ul {
     -webkit-app-region: no-drag;
 }
 
-.two-col {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--gutter);
-    align-items: stretch;
-}
-
-/* 统一内容容器：所有页面（含情绪日记、修行房）必须套用，禁止页面自建宽度 */
+/* 容器 */
 .page-content {
+    width: 100%;
     max-width: var(--content-max);
     margin: 0 auto;
-    padding: var(--sp-4) var(--content-pad) var(--sp-8);
+    padding: var(--sp-6) var(--gutter-lg) var(--sp-9);
 }
 
 .page-content--narrow {
@@ -193,41 +230,79 @@ ul {
     max-width: 760px;
 }
 
-/* 中屏：双列收为单列，左右内边距收窄 */
-@media (max-width: 1199px) {
-    .page-content {
-        padding-left: var(--content-pad-md);
-        padding-right: var(--content-pad-md);
-    }
-
-    .two-col {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--gutter);
-    }
+/* 栅格工具：12 列 */
+.grid-12 {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--gutter);
 }
 
-/* 移动端：更紧凑的内边距，栅格保持单列 */
-@media (max-width: 768px) {
-    .page-content {
-        padding: var(--sp-3) var(--content-pad-sm) var(--sp-7);
-    }
+.col-span-1 {
+    grid-column: span 1;
+}
 
-    .two-col {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--gutter);
-    }
+.col-span-2 {
+    grid-column: span 2;
+}
 
-    .page-content input,
-    .page-content select,
-    .page-content textarea {
-        min-height: var(--touch-min);
-    }
+.col-span-3 {
+    grid-column: span 3;
+}
+
+.col-span-4 {
+    grid-column: span 4;
+}
+
+.col-span-5 {
+    grid-column: span 5;
+}
+
+.col-span-6 {
+    grid-column: span 6;
+}
+
+.col-span-7 {
+    grid-column: span 7;
+}
+
+.col-span-8 {
+    grid-column: span 8;
+}
+
+.col-span-9 {
+    grid-column: span 9;
+}
+
+.col-span-10 {
+    grid-column: span 10;
+}
+
+.col-span-11 {
+    grid-column: span 11;
+}
+
+.col-span-12 {
+    grid-column: span 12;
+}
+
+.two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--gutter);
+    align-items: stretch;
 }
 
 .stack {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
+    gap: var(--gutter);
+}
+
+.cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gutter-tight);
 }
 
 .row {
@@ -243,19 +318,99 @@ ul {
     gap: var(--sp-3);
 }
 
-/* 卡片统一弹性列布局，便于同排等高与头部/底部对齐 */
+/* 卡片基础 */
 .section-card {
     display: flex;
     flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-1);
 }
 
 .two-col .section-card {
     height: 100%;
 }
 
-/* 空态高度收敛，避免整屏留白（卡片控制在约 320–380） */
+/* 空态高度收敛 */
 .page-content .empty {
     min-height: 300px;
     justify-content: center;
     max-height: 380px;
+}
+
+/* 基础过渡 */
+a,
+button,
+input,
+select,
+textarea,
+.section-card,
+.nav-item,
+.nav-sub {
+    transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out),
+        color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+
+/* 中屏收敛 */
+@media (max-width: 1199px) {
+    .page-content {
+        padding-left: var(--gutter);
+        padding-right: var(--gutter);
+    }
+
+    .grid-12 {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .col-span-7,
+    .col-span-8,
+    .col-span-9,
+    .col-span-10,
+    .col-span-11,
+    .col-span-12 {
+        grid-column: span 6;
+    }
+
+    .two-col {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* 移动端：单列 + 44 触控 */
+@media (max-width: 768px) {
+    .page-content {
+        padding: var(--sp-4) var(--sp-4) var(--sp-8);
+    }
+
+    .grid-12 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .grid-12>[class*="col-span-"] {
+        grid-column: span 1;
+    }
+
+    .two-col {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .page-content input,
+    .page-content select,
+    .page-content textarea {
+        min-height: var(--touch-min);
+    }
+}
+
+/* 尊重减少动态偏好 */
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

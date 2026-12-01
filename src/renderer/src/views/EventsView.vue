@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import PageHeader from '@/components/layout/PageHeader.vue'
 import Segmented from '@/components/common/Segmented.vue'
 import AppButton from '@/components/common/AppButton.vue'
-import Card from '@/components/common/Card.vue'
 import Badge from '@/components/common/Badge.vue'
 import ProgressBar from '@/components/common/ProgressBar.vue'
 import TagChip from '@/components/common/TagChip.vue'
@@ -64,6 +63,12 @@ const emptyText = computed(() => {
   if (events.query.kind === 'habit') return { title: '还没有习惯', desc: '从一个轻一点的习惯开始，不必求满分。' }
   return { title: '还没有原则', desc: '写下一句想提醒自己的话，只作参照。' }
 })
+
+function rowState(event: EventDetail): 'active' | 'done' | 'idle' {
+  if (event.todayInstance?.status === 'completed') return 'done'
+  if (event.status === 'paused' || event.status === 'ended') return 'idle'
+  return 'active'
+}
 
 function onKind(value: string): void {
   void events.setKind(value as EventKind)
@@ -207,17 +212,17 @@ onUnmounted(() => {
           @keydown="onSearchKey"
         />
         <AppButton variant="ghost" @click="batchOpen = true">批量整理</AppButton>
-        <AppButton @click="router.push('/events/new')">立一桩修行</AppButton>
       </template>
     </PageHeader>
 
-    <div class="page-content page-content--narrow">
+    <div class="page-content">
       <div class="events__toolbar">
         <Segmented :model-value="events.query.kind" :options="kindOptions" aria-label="事项类型" @update:model-value="onKind" />
         <div class="events__filters">
           <Select :model-value="statusValue" :options="statusOptions" aria-label="按状态筛选" @update:model-value="onStatus" />
           <Select :model-value="tagValue" :options="tagOptions" aria-label="按标签筛选" @update:model-value="onTag" />
           <Select :model-value="events.query.sort" :options="sortOptions" aria-label="排序方式" @update:model-value="onSort" />
+          <AppButton size="sm" @click="router.push('/events/new')">立一桩修行</AppButton>
         </div>
       </div>
 
@@ -227,50 +232,36 @@ onUnmounted(() => {
         </EmptyState>
       </div>
 
-      <div v-else class="events__grid">
-        <Card v-for="event in events.items" :key="event.id" class="event-card">
-          <div class="event-card__head">
-            <span class="event-card__seal" :class="`event-card__seal--${event.kind}`">{{ event.kind === 'todo' ? '待' : event.kind === 'habit' ? '习' : '则' }}</span>
-            <div class="event-card__title-wrap">
-              <h3 class="event-card__title">{{ event.title }}</h3>
-              <div class="event-card__meta">
-                <TagChip v-if="event.tagName" :label="event.tagName" />
-                <Badge :variant="event.status === 'active' ? 'green' : event.status === 'paused' ? 'muted' : 'muted'">
-                  {{ EVENT_STATUS_LABEL[event.status] ?? event.status }}
-                </Badge>
-                <Badge v-if="event.kind === 'principle'" variant="gold">参照</Badge>
-              </div>
+      <ul v-else class="task-rows">
+        <li
+          v-for="event in events.items"
+          :key="event.id"
+          class="task-row"
+          :class="`task-row--${rowState(event)}`"
+        >
+          <span class="task-row__bar" aria-hidden="true" />
+          <div class="task-row__main" @click="router.push(`/events/${event.id}/edit`)">
+            <div class="task-row__title-line">
+              <span v-if="rowState(event) === 'done'" class="task-row__check" aria-hidden="true">✓</span>
+              <h3 class="task-row__title">{{ event.title }}</h3>
+              <Badge v-if="event.kind === 'principle'" variant="gold">参照</Badge>
+              <Badge v-else :variant="event.status === 'active' ? 'green' : 'muted'">{{ EVENT_STATUS_LABEL[event.status] ?? event.status }}</Badge>
             </div>
-            <details v-if="event.kind !== 'principle'" class="more">
-              <summary aria-label="更多操作">⋯</summary>
-              <div class="more__panel">
-                <button v-if="event.status !== 'active'" type="button" @click="changeStatus(event, 'active')">恢复修行</button>
-                <button v-if="event.status === 'active'" type="button" @click="changeStatus(event, 'paused')">暂停</button>
-                <button type="button" @click="changeStatus(event, 'ended')">结束</button>
-                <button type="button" class="more__danger" @click="askDelete(event)">删除</button>
-              </div>
-            </details>
+            <div class="task-row__meta">
+              <TagChip v-if="event.tagName" :label="event.tagName" />
+              <span v-if="event.kind === 'principle'" class="task-row__note">只作参照，不打卡、不计分</span>
+              <span v-else class="task-row__progress-text">
+                今日 {{ event.todayInstance?.progressValue ?? 0 }} / {{ event.todayInstance?.targetValue ?? event.targetValue }} {{ TARGET_UNIT_LABEL[event.targetUnit] }}
+                <template v-if="event.completionRate14 > 0"> · 近 14 天 {{ Math.round(event.completionRate14 * 100) }}%</template>
+              </span>
+            </div>
+            <div v-if="event.kind !== 'principle'" class="task-row__progress">
+              <ProgressBar :value="event.todayInstance?.progressRatio ?? 0" :height="4" />
+            </div>
           </div>
-
-          <div v-if="event.kind !== 'principle'" class="event-card__progress">
-            <ProgressBar :value="event.todayInstance?.progressRatio ?? 0" :height="6" />
-            <span class="event-card__progress-text">
-              今日 {{ event.todayInstance?.progressValue ?? 0 }} / {{ event.todayInstance?.targetValue ?? event.targetValue }}
-              {{ TARGET_UNIT_LABEL[event.targetUnit] }}
-            </span>
-          </div>
-          <p v-else class="event-card__principle">只作参照，不打卡、不计分。</p>
-
-          <div class="event-card__actions">
+          <div class="task-row__actions">
             <template v-if="event.kind !== 'principle'">
-              <AppButton
-                v-if="event.targetUnit === 'minutes'"
-                variant="ghost"
-                size="sm"
-                @click="goTimer(event)"
-              >
-                计时
-              </AppButton>
+              <AppButton v-if="event.targetUnit === 'minutes'" variant="ghost" size="sm" @click="goTimer(event)">计时</AppButton>
               <AppButton
                 v-else
                 size="sm"
@@ -282,10 +273,18 @@ onUnmounted(() => {
               </AppButton>
             </template>
             <AppButton variant="text" size="sm" @click="router.push(`/events/${event.id}/edit`)">编辑</AppButton>
-            <span v-if="event.completionRate14 > 0" class="event-card__rate">近 14 天完成 {{ Math.round(event.completionRate14 * 100) }}%</span>
+            <details v-if="event.kind !== 'principle'" class="more">
+              <summary aria-label="更多操作">⋯</summary>
+              <div class="more__panel">
+                <button v-if="event.status !== 'active'" type="button" @click="changeStatus(event, 'active')">恢复修行</button>
+                <button v-if="event.status === 'active'" type="button" @click="changeStatus(event, 'paused')">暂停</button>
+                <button type="button" @click="changeStatus(event, 'ended')">结束</button>
+                <button type="button" class="more__danger" @click="askDelete(event)">删除</button>
+              </div>
+            </details>
           </div>
-        </Card>
-      </div>
+        </li>
+      </ul>
     </div>
 
     <Modal v-if="batchOpen" title="批量整理" :width="460" @close="batchOpen = false">
@@ -326,14 +325,14 @@ onUnmounted(() => {
   padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
   border: 1px solid var(--line);
-  background: var(--surface-2);
-  font-size: var(--fs-note);
+  background: var(--surface);
+  font-size: var(--fs-sm);
 }
 
 .events__search:focus {
   outline: none;
-  border-color: var(--green);
-  box-shadow: 0 0 0 2px rgba(79, 122, 98, 0.15);
+  border-color: var(--green-500);
+  box-shadow: var(--focus-ring);
 }
 
 .events__toolbar {
@@ -342,13 +341,15 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: var(--sp-3);
   flex-wrap: wrap;
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--gutter);
 }
 
 .events__filters {
   display: flex;
+  align-items: center;
   gap: var(--sp-2);
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .events__filters :deep(.select-wrap) {
@@ -356,108 +357,119 @@ onUnmounted(() => {
 }
 
 .events__empty {
+  min-height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
+  box-shadow: var(--shadow-1);
 }
 
-.events__grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--sp-3);
-}
-
-@media (min-width: 1200px) {
-  .events__grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.event-card {
+.task-rows {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
-  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
-}
-
-.event-card:hover {
-  transform: translateY(-1px);
-}
-
-.event-card__head {
-  display: flex;
-  align-items: flex-start;
   gap: var(--sp-2);
 }
 
-.event-card__seal {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  font-family: var(--font-serif);
-  font-size: 12px;
-  background: var(--green-soft);
-  color: var(--green-deep);
-  border: 1px solid var(--green-line);
+.task-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-3);
+  min-height: 64px;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-4);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  transition: background var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
 
-.event-card__seal--principle {
-  background: var(--gold-soft);
-  color: var(--gold-deep);
-  border-color: var(--gold);
+.task-row:hover {
+  background: var(--surface-2);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+  border-color: var(--line-strong);
 }
 
-.event-card__title-wrap {
+.task-row__bar {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: var(--r-pill);
+  background: var(--green-500);
+}
+
+.task-row--done .task-row__bar {
+  background: var(--gold-500);
+}
+
+.task-row--idle .task-row__bar {
+  background: var(--line-strong);
+}
+
+.task-row__main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  cursor: pointer;
 }
 
-.event-card__title {
-  font-family: var(--font-serif);
-  font-size: var(--fs-card);
-  font-weight: 600;
+.task-row__title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.task-row__check {
+  color: var(--gold-deep);
+  font-weight: var(--fw-semibold);
+}
+
+.task-row__title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
   color: var(--ink);
 }
 
-.event-card__meta {
+.task-row--done .task-row__title {
+  color: var(--muted);
+}
+
+.task-row--idle .task-row__title {
+  color: var(--muted-2);
+}
+
+.task-row__meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
-  margin-top: 4px;
 }
 
-.event-card__progress {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.event-card__progress-text {
-  font-size: var(--fs-micro);
+.task-row__note,
+.task-row__progress-text {
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
-.event-card__principle {
-  font-size: var(--fs-note);
-  color: var(--muted);
+.task-row__progress {
+  max-width: 360px;
 }
 
-.event-card__actions {
+.task-row__actions {
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  flex-wrap: wrap;
-}
-
-.event-card__rate {
-  margin-left: auto;
-  font-size: var(--fs-micro);
-  color: var(--muted-2);
+  flex-shrink: 0;
 }
 
 .more {
@@ -466,12 +478,12 @@ onUnmounted(() => {
 
 .more summary {
   list-style: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--r-sm);
   color: var(--muted);
   cursor: pointer;
 }
@@ -487,24 +499,24 @@ onUnmounted(() => {
 .more__panel {
   position: absolute;
   right: 0;
-  top: 32px;
+  top: 36px;
   z-index: var(--z-overlay);
-  width: 132px;
-  padding: 4px;
+  width: 136px;
+  padding: var(--sp-1);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-btn);
-  box-shadow: var(--shadow-pop);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-2);
   display: flex;
   flex-direction: column;
 }
 
 .more__panel button {
   height: 32px;
-  padding: 0 10px;
-  border-radius: 6px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-xs);
   text-align: left;
-  font-size: var(--fs-note);
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
@@ -523,8 +535,8 @@ onUnmounted(() => {
 }
 
 .batch__lead {
-  font-size: var(--fs-note);
-  line-height: 1.7;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
   color: var(--muted);
 }
 
@@ -534,27 +546,50 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: var(--sp-3);
   padding: var(--sp-3);
-  border-radius: var(--r-btn);
+  border-radius: var(--r-sm);
   background: var(--surface-2);
   border: 1px solid var(--line-soft);
 }
 
 .batch__label {
   display: block;
-  font-size: var(--fs-body);
+  font-size: var(--fs-base);
   color: var(--ink);
 }
 
 .batch__desc {
   display: block;
   margin-top: 2px;
-  font-size: var(--fs-micro);
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
 .batch__hint {
-  font-size: var(--fs-micro);
+  font-size: var(--fs-xs);
   color: var(--muted-2);
   text-align: center;
+}
+
+@media (max-width: 768px) {
+  .events__search {
+    width: 100%;
+  }
+
+  .events__filters {
+    width: 100%;
+  }
+
+  .events__filters :deep(.select-wrap) {
+    width: calc(50% - var(--sp-1));
+  }
+
+  .task-row {
+    flex-wrap: wrap;
+  }
+
+  .task-row__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 </style>

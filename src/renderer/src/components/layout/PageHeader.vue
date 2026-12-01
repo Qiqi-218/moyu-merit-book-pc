@@ -21,7 +21,7 @@ function goBack(): void {
         </svg>
       </button>
       <button v-if="back" type="button" class="back-btn" aria-label="返回上一页" @click="goBack">‹ 返回</button>
-      <div>
+      <div class="page-header__heading">
         <h1 class="page-title">{{ title }}</h1>
         <p v-if="subtitle" class="page-header__sub">{{ subtitle }}</p>
       </div>
@@ -42,9 +42,9 @@ function goBack(): void {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--sp-4);
-    padding: 0 var(--content-pad);
-    background: linear-gradient(180deg, var(--bg) 62%, rgba(244, 240, 230, 0));
+    gap: var(--gutter);
+    padding: 0 var(--gutter-lg);
+    background: linear-gradient(180deg, var(--bg) 62%, rgba(245, 241, 231, 0));
 }
 
 :global([data-theme="night"]) .page-header {
@@ -58,9 +58,14 @@ function goBack(): void {
     min-width: 0;
 }
 
+.page-header__heading {
+    min-width: 0;
+}
+
 .page-header__sub {
-    margin-top: 2px;
-    font-size: var(--fs-note);
+    margin-top: var(--sp-1);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-snug);
     color: var(--muted);
 }
 
@@ -73,9 +78,10 @@ function goBack(): void {
 .back-btn {
     height: 32px;
     padding: 0 var(--sp-2);
-    border-radius: var(--r-btn);
+    border-radius: var(--r-sm);
     color: var(--text-2);
-    font-size: var(--fs-note);
+    font-size: var(--fs-sm);
+    transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 
 .back-btn:hover {
@@ -90,7 +96,7 @@ function goBack(): void {
     width: var(--touch-min);
     height: var(--touch-min);
     margin-left: calc(var(--sp-1) * -1);
-    border-radius: var(--r-btn);
+    border-radius: var(--r-sm);
     color: var(--text-2);
     flex: 0 0 auto;
 }
@@ -105,7 +111,7 @@ function goBack(): void {
         height: auto;
         min-height: var(--header-h);
         flex-wrap: wrap;
-        padding: var(--sp-2) var(--content-pad-sm);
+        padding: var(--sp-2) var(--sp-4);
         gap: var(--sp-1);
     }
 

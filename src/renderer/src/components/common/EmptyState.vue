@@ -54,23 +54,25 @@ withDefaults(defineProps<{ title: string; description?: string; art?: 'cup' | 's
 }
 
 .empty__title {
-  margin-top: var(--sp-3);
-  font-size: var(--fs-card);
+  margin-top: var(--sp-4);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
   color: var(--ink);
-  font-weight: 600;
 }
 
 .empty__desc {
-  margin-top: var(--sp-1);
-  font-size: var(--fs-note);
-  color: var(--muted);
+  margin-top: var(--sp-2);
   max-width: 420px;
-  line-height: 1.7;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+  color: var(--muted);
 }
 
 .empty__actions {
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-5);
   display: flex;
   gap: var(--sp-2);
+  flex-wrap: wrap;
+  justify-content: center;
 }
 </style>

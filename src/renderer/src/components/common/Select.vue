@@ -46,14 +46,14 @@ function onChange(event: Event): void {
   appearance: none;
   height: 40px;
   width: 100%;
-  padding: 0 var(--sp-6) 0 var(--sp-3);
+  padding: 0 var(--sp-8) 0 var(--sp-3);
   border-radius: var(--r-input);
   border: 1px solid var(--line);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
-  font-size: var(--fs-body);
+  font-size: var(--fs-base);
   cursor: pointer;
-  transition: border-color var(--t-fast) var(--ease);
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 .select:hover:not(:disabled) {
@@ -62,8 +62,14 @@ function onChange(event: Event): void {
 
 .select:focus {
   outline: none;
-  border-color: var(--green);
-  box-shadow: 0 0 0 2px rgba(79, 122, 98, 0.15);
+  border-color: var(--green-500);
+  box-shadow: var(--focus-ring);
+}
+
+.select:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: not-allowed;
 }
 
 .select__arrow {

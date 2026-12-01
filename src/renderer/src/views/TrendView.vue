@@ -179,6 +179,17 @@ onMounted(async () => {
   margin-top: var(--sp-4);
 }
 
+/* 空态主图卡收紧高度，让热力图进入首屏 */
+.page-content > .section-card:has(.empty) {
+  max-height: 320px;
+  overflow: hidden;
+}
+
+.page-content > .section-card .empty {
+  min-height: 200px;
+  padding: var(--sp-4);
+}
+
 .trend-custom {
   display: flex;
   align-items: center;

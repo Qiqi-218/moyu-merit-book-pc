@@ -236,8 +236,8 @@ onUnmounted(() => {
 }
 
 .month-nav__btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   color: var(--text-2);
   font-size: 18px;
@@ -405,5 +405,21 @@ onUnmounted(() => {
   line-height: 20px;
   color: var(--muted-2);
   text-align: center;
+}
+
+@media (max-width: 768px) {
+  .calendar {
+    gap: 2px;
+  }
+
+  .calendar__cell {
+    min-height: 40px;
+    height: auto;
+    padding: var(--sp-1) 1px;
+  }
+
+  .calendar__day {
+    font-size: var(--fs-xs);
+  }
 }
 </style>

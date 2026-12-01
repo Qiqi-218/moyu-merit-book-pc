@@ -1,90 +1,175 @@
+/*
+ * 设计令牌 · 纸墨修行（2.1.0）
+ * 保留旧变量名作为兼容别名，新代码优先使用语义化新刻度。
+ */
 :root {
-  --bg: #f4f0e6;
-  --surface: #fffdf7;
-  --surface-2: #fbf8f0;
-  --line: #e5dfd2;
-  --line-soft: #ede7da;
-  --ink: #2f3a33;
-  --ink-2: #3f4a42;
-  --text-2: #6e756c;
-  --muted: #7a8078;
-  --muted-2: #9a9f95;
-  --placeholder: #a9ada4;
-  --green: #4f7a62;
-  --green-deep: #3f6a52;
-  --green-soft: #e5efe8;
-  --green-line: #a9c0b1;
-  --gold: #b7864c;
-  --gold-deep: #9a7a3f;
-  --gold-soft: #f7eedc;
-  --danger: #b46a5a;
-  --danger-soft: #f6e7e2;
-  --danger-line: #d9b3a9;
-  --warm: #b08a45;
-  --overlay: rgba(47, 58, 51, 0.28);
+    /* 纸底三阶 */
+    --bg: #f5f1e7;
+    --surface: #fffdf7;
+    --surface-2: #f8f4ea;
+    --surface-3: #efe9db;
 
-  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, monospace;
+    /* 线条两级 */
+    --line: #e2dbc9;
+    --line-soft: #ece6d6;
+    --line-strong: #d3c9b3;
 
-  --fs-page: 26px;
-  --fs-card: 17px;
-  --fs-body: 14px;
-  --fs-note: 12px;
-  --fs-micro: 11px;
-  --fs-display: 40px;
-  --fs-timer: 64px;
+    /* 墨色四级 */
+    --ink: #222a24;
+    --ink-2: #33403a;
+    --text-2: #4b564e;
+    --muted: #5f6960;
+    --muted-2: #868c81;
+    --placeholder: #9aa096;
 
-  --sp-1: 8px;
-  --sp-2: 12px;
-  --sp-3: 16px;
-  --sp-4: 20px;
-  --sp-5: 24px;
-  --sp-6: 32px;
-  --sp-7: 40px;
-  --sp-8: 48px;
+    /* 绿 6 级 */
+    --green-50: #e8efe9;
+    --green-100: #d3e2d8;
+    --green-300: #9dbba9;
+    --green-500: #4f7a62;
+    --green-600: #41674f;
+    --green-700: #33523f;
+    --green-hover: var(--green-600);
+    --green-active: var(--green-700);
 
-  --r-card: 16px;
-  --r-input: 10px;
-  --r-btn: 10px;
-  --r-pill: 999px;
-  --r-seal: 2px;
+    /* 金 4 级 */
+    --gold-100: #f3e7ce;
+    --gold-300: #dcbd86;
+    --gold-500: #b07c3c;
+    --gold-700: #8a5f2a;
+    --gold-hover: var(--gold-700);
 
-  --shadow-card: 0 4px 16px rgba(79, 90, 74, 0.06);
-  --shadow-pop: 0 12px 32px rgba(47, 58, 51, 0.14);
+    /* 危险 3 级 */
+    --danger: #a85242;
+    --danger-soft: #f6e4de;
+    --danger-line: #ddb4a8;
 
-  --t-fast: 150ms;
-  --t-base: 200ms;
-  --t-drawer: 240ms;
-  --t-count: 300ms;
-  --t-progress: 250ms;
-  --ease: ease-out;
+    --warm: var(--gold-500);
+    --disabled-bg: #efe9db;
+    --disabled-text: #9aa096;
+    --overlay: rgba(34, 42, 36, 0.32);
+    --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--green-500);
 
-  --z-header: 10;
-  --z-sidebar: 20;
-  --z-overlay: 100;
-  --z-modal: 200;
-  --z-toast: 300;
-  --z-command: 400;
+    /* 兼容别名 */
+    --green: var(--green-500);
+    --green-deep: var(--green-700);
+    --green-soft: var(--green-50);
+    --green-line: var(--green-300);
+    --gold: var(--gold-500);
+    --gold-deep: var(--gold-700);
+    --gold-soft: var(--gold-100);
 
-  --titlebar-h: 40px;
-  --sidebar-w: 232px;
-  --header-h: 64px;
-  --content-max: 1160px;
-  --content-pad: 40px;
-  --content-pad-md: 32px;
-  --content-pad-sm: 16px;
-  --gutter: 24px;
-  --gutter-tight: 16px;
-  --touch-min: 44px;
+    /* 字体 */
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "Cascadia Mono", Consolas, monospace;
+
+    /* 字号 */
+    --fs-2xs: 11px;
+    --fs-xs: 12px;
+    --fs-sm: 13px;
+    --fs-base: 14px;
+    --fs-md: 16px;
+    --fs-lg: 18px;
+    --fs-xl: 22px;
+    --fs-2xl: 28px;
+    --fs-3xl: 34px;
+    --fs-display: 44px;
+
+    /* 兼容旧字号名 */
+    --fs-page: var(--fs-3xl);
+    --fs-card: var(--fs-lg);
+    --fs-body: var(--fs-base);
+    --fs-note: var(--fs-sm);
+    --fs-micro: var(--fs-2xs);
+    --fs-timer: 64px;
+
+    /* 行高 */
+    --lh-tight: 1.25;
+    --lh-snug: 1.4;
+    --lh-normal: 1.6;
+    --lh-relaxed: 1.75;
+
+    /* 字重 */
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semibold: 600;
+
+    /* 间距（4pt 基） */
+    --sp-0: 0;
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+    --sp-7: 32px;
+    --sp-8: 40px;
+    --sp-9: 48px;
+    --sp-10: 64px;
+
+    /* 圆角 */
+    --r-xs: 6px;
+    --r-sm: 8px;
+    --r-card: 14px;
+    --r-lg: 18px;
+    --r-input: 10px;
+    --r-btn: 10px;
+    --r-pill: 999px;
+    --r-seal: 2px;
+
+    /* 阴影（偏绿灰、低透明） */
+    --shadow-1: 0 1px 2px rgba(34, 42, 36, 0.04), 0 6px 16px rgba(34, 42, 36, 0.06);
+    --shadow-2: 0 8px 28px rgba(34, 42, 36, 0.12);
+    --shadow-3: 0 20px 48px rgba(34, 42, 36, 0.2);
+    --shadow-card: var(--shadow-1);
+    --shadow-pop: var(--shadow-2);
+
+    /* 动效 */
+    --dur-1: 150ms;
+    --dur-2: 220ms;
+    --dur-3: 320ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --t-fast: var(--dur-1);
+    --t-base: var(--dur-2);
+    --t-drawer: var(--dur-3);
+    --t-count: var(--dur-3);
+    --t-progress: var(--dur-2);
+    --ease: var(--ease-out);
+
+    /* 层级 */
+    --z-header: 10;
+    --z-sidebar: 20;
+    --z-overlay: 100;
+    --z-modal: 200;
+    --z-toast: 300;
+    --z-command: 400;
+
+    /* 布局 */
+    --titlebar-h: 40px;
+    --header-h: 64px;
+    --sidebar-w: 240px;
+    --content-max: 1200px;
+    --gutter: 24px;
+    --gutter-lg: 32px;
+    --gutter-tight: 12px;
+    --touch-min: 44px;
+    --content-pad: var(--gutter-lg);
+    --content-pad-md: var(--gutter);
+    --content-pad-sm: var(--sp-4);
 }
 
 [data-font-size="large"] {
-  --fs-page: 29px;
-  --fs-card: 19px;
-  --fs-body: 16px;
-  --fs-note: 13px;
-  --fs-micro: 12px;
-  --fs-display: 44px;
-  --fs-timer: 68px;
+    --fs-2xs: 12px;
+    --fs-xs: 13px;
+    --fs-sm: 14px;
+    --fs-base: 16px;
+    --fs-md: 18px;
+    --fs-lg: 20px;
+    --fs-xl: 24px;
+    --fs-2xl: 30px;
+    --fs-3xl: 36px;
+    --fs-display: 48px;
+    --fs-timer: 68px;
 }

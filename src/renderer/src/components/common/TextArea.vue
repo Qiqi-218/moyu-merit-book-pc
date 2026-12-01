@@ -40,12 +40,12 @@ function onInput(event: Event): void {
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-input);
   border: 1px solid var(--line);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
-  font-size: var(--fs-body);
-  line-height: 1.7;
+  font-size: var(--fs-base);
+  line-height: var(--lh-relaxed);
   resize: vertical;
-  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 .text-area::placeholder {
@@ -54,8 +54,14 @@ function onInput(event: Event): void {
 
 .text-area:focus {
   outline: none;
-  border-color: var(--green);
-  box-shadow: 0 0 0 2px rgba(79, 122, 98, 0.15);
+  border-color: var(--green-500);
+  box-shadow: var(--focus-ring);
+}
+
+.text-area:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: not-allowed;
 }
 
 .text-area--invalid {

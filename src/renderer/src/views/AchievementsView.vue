@@ -419,4 +419,119 @@ onMounted(async () => {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 称号阶梯：横向阶梯条 */
+.ladder + .ladder {
+  margin-top: var(--sp-3);
+}
+
+.ladder {
+  margin: 0;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  padding: var(--sp-2) 0 0;
+}
+
+.ladder__title {
+  margin-bottom: var(--sp-2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  padding: var(--sp-3) 0 var(--sp-2);
+}
+
+.timeline__item {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.timeline__item::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--line);
+  z-index: 0;
+}
+
+.timeline__item:first-child::before {
+  display: none;
+}
+
+.timeline__item--reached::before {
+  background: var(--green-line);
+}
+
+.timeline__dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+  z-index: 1;
+}
+
+.timeline__item--reached .timeline__dot {
+  background: var(--green-300);
+  border-color: var(--green-300);
+}
+
+.timeline__item--current .timeline__dot {
+  background: var(--green-600);
+  border-color: var(--green-600);
+  box-shadow: 0 0 0 4px var(--green-soft);
+}
+
+.timeline__body {
+  margin-top: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+
+.timeline__name {
+  font-family: var(--font-serif);
+  font-size: var(--fs-sm);
+}
+
+.timeline__threshold,
+.timeline__state {
+  font-size: var(--fs-2xs);
+  color: var(--muted-2);
+}
+
+.timeline__item--current .timeline__name {
+  color: var(--green-deep);
+  font-weight: var(--fw-semibold);
+}
+
+@media (max-width: 768px) {
+  .timeline {
+    overflow-x: auto;
+  }
+
+  .timeline__item {
+    min-width: 112px;
+  }
+}
 </style>

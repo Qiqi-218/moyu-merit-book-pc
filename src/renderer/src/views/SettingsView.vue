@@ -613,4 +613,18 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 }
+
+/* ≥1200：设置分组两列交错排布（瀑布式，避免卡片被截断） */
+@media (min-width: 1200px) {
+  .page-content--narrow > .stack {
+    display: block;
+    column-count: 2;
+    column-gap: var(--gutter);
+  }
+
+  .page-content--narrow > .stack > * {
+    break-inside: avoid;
+    margin-bottom: var(--gutter);
+  }
+}
 </style>

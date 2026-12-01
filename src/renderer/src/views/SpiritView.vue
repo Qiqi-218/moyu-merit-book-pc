@@ -96,6 +96,7 @@ onMounted(async () => {
   <div>
     <PageHeader title="灵台" subtitle="个人道场，双轨修行">
       <template #actions>
+        <AppButton variant="secondary" size="sm" @click="openEdit">编辑资料</AppButton>
         <AppButton variant="ghost" size="sm" @click="router.push('/self/achievements')">成就称号</AppButton>
         <AppButton size="sm" @click="router.push('/settings')">修行设置</AppButton>
       </template>
@@ -113,7 +114,7 @@ onMounted(async () => {
                   <Badge variant="green">入道 {{ joinedDays }} 天</Badge>
                 </div>
                 <p class="profile__bio">{{ bio }}</p>
-                <AppButton variant="ghost" size="sm" @click="openEdit">编辑资料</AppButton>
+
               </div>
             </div>
           </SectionCard>

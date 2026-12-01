@@ -158,7 +158,7 @@ onMounted(async () => {
             <AppButton size="sm" @click="$router.push('/')">回到今日</AppButton>
           </EmptyState></SectionCard>
         </div>
-        <div v-else class="stack">
+        <div v-else class="stack archive-grid">
           <SectionCard v-for="card in dailyItems" :key="card.businessDate" flush>
             <button type="button" class="daily-card" @click="toggleExpand(card)">
               <div class="daily-card__date">
@@ -217,7 +217,7 @@ onMounted(async () => {
         <div v-if="periodItems.length === 0">
           <SectionCard><EmptyState title="还没有周期小结" description="多记几天，周报与月报会自然出现。" art="scroll" /></SectionCard>
         </div>
-        <div v-else class="stack">
+        <div v-else class="stack archive-grid">
           <SectionCard v-for="card in periodItems" :key="card.key" :title="card.label" :subtitle="`${card.start} 至 ${card.end}`">
             <div class="period-bars">
               <div v-for="item in card.series" :key="item.date" class="period-bar">
@@ -540,6 +540,19 @@ onMounted(async () => {
 
 .history-num {
   font-family: var(--font-mono);
+}
+
+/* 卡片网格：桌面两列、移动单列 */
+.archive-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+
+@media (max-width: 768px) {
+  .archive-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .history-verdict {

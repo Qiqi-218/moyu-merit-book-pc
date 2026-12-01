@@ -246,120 +246,146 @@ onMounted(async () => {
         </PageHeader>
 
         <div class="page-content room-view">
-
-        <SectionCard title="我的修行号" subtitle="把这串号码告诉道友，对方即可向你发来申请">
-            <div class="identity">
-                <div class="identity__code">
-                    <span class="identity__value mono">{{ myCode }}</span>
-                    <AppButton size="sm" variant="secondary" @click="copyCode">复制</AppButton>
-                </div>
-                <span class="state" :class="`state--${online.state}`">{{ stateLabel }}</span>
-            </div>
-        </SectionCard>
-
-        <SectionCard v-if="!connected" title="连接中继服务" subtitle="连接后即可添加道友、进入修行房">
-            <div class="connect-row">
-                <span class="connect-address">{{ serverUrl || '还没有配置中继地址' }}</span>
-                <AppButton :loading="busy === 'connect'" @click="connectRelay">连接中继</AppButton>
-            </div>
-            <p v-if="!serverUrl" class="muted-note">可到「修行设置」里填写服务器地址后再连接。</p>
-            <p v-if="online.status?.error" class="room-error">{{ online.status.error }}</p>
-        </SectionCard>
-
-        <template v-if="connected">
-            <div v-if="friendInvite" class="invite-banner">
-                <span class="invite-banner__text">{{ friendInvite.fromName }} 邀你加入修行房 <b class="mono">{{ friendInvite.roomCode }}</b></span>
-                <AppButton size="sm" :loading="busy === 'accept-invite'" @click="acceptInvite">入房</AppButton>
-                <AppButton size="sm" variant="ghost" @click="dismissInvite">稍后</AppButton>
-            </div>
-
-            <SectionCard title="道友" subtitle="按修行号互加，随时邀约同修">
-                <div class="add-friend">
-                    <TextInput :model-value="friendCodeInput" placeholder="输入 6 位修行号" :maxlength="6" @update:model-value="onFriendCodeInput" @enter="sendFriendRequest" />
-                    <AppButton :loading="busy === 'friend-add'" @click="sendFriendRequest">发送申请</AppButton>
-                </div>
-
-                <div v-if="requests.length > 0" class="requests">
-                    <h3 class="sub-title">待处理申请</h3>
-                    <ul class="request-list">
-                        <li v-for="request in requests" :key="request.fromDeviceId" class="request">
-                            <div class="request__main">
-                                <span class="request__name">{{ request.name || '修行者' }}</span>
-                                <span class="request__meta">{{ request.titleM || request.titleF || '修行者' }} · <span class="mono">{{ request.friendCode }}</span> · {{ relativeTime(request.createdAt) }}</span>
-                            </div>
-                            <AppButton size="sm" :loading="busy === `accept-${request.fromDeviceId}`" @click="acceptRequest(request)">接受</AppButton>
-                            <AppButton size="sm" variant="ghost" :loading="busy === `reject-${request.fromDeviceId}`" @click="rejectRequest(request)">拒绝</AppButton>
-                        </li>
-                    </ul>
-                </div>
-
-                <div ref="friendListRef" class="friends" :class="{ 'friends--highlight': highlightInvite }">
-                    <h3 class="sub-title">我的道友</h3>
-                    <ul v-if="friends.length > 0" class="friend-list">
-                        <li v-for="friend in friends" :key="friend.deviceId" class="friend">
-                            <span class="friend__dot" :class="{ 'friend__dot--online': friend.online }" />
-                            <div class="friend__main">
-                                <span class="friend__name">{{ friend.name || '修行者' }}</span>
-                                <span class="friend__meta">{{ friend.titleM || friend.titleF || '修行者' }} · <span class="mono">{{ friend.friendCode }}</span></span>
-                            </div>
-                            <span class="friend__state">{{ friend.online ? '在线' : '离线' }}</span>
-                            <AppButton v-if="inRoom" size="sm" variant="secondary" :disabled="!friend.online" :loading="busy === `invite-${friend.deviceId}`" :title="friend.online ? '' : '当前不在线'" @click="inviteFriend(friend)">
-                                {{ invitedIds.includes(friend.deviceId) ? '已邀请' : '邀入房' }}
-                            </AppButton>
-                        </li>
-                    </ul>
-                    <p v-else class="muted-note">还没有道友，输入对方的修行号发个申请吧</p>
+            <div class="room-left">
+            <SectionCard title="我的修行号" subtitle="把这串号码告诉道友，对方即可向你发来申请">
+                <div class="identity">
+                    <div class="identity__code">
+                        <span class="identity__value mono">{{ myCode }}</span>
+                        <AppButton size="sm" variant="secondary" @click="copyCode">复制</AppButton>
+                    </div>
+                    <span class="state" :class="`state--${online.state}`">{{ stateLabel }}</span>
                 </div>
             </SectionCard>
 
-            <template v-if="!inRoom">
-                <div class="room-entry">
-                    <SectionCard title="立一间房" subtitle="生成房间码，邀好友同修">
-                        <div class="inline-row">
-                            <TextInput v-model="roomPassphrase" placeholder="房间口令（可选）" />
-                            <AppButton :loading="busy === 'create'" @click="createRoom">立一间房</AppButton>
-                        </div>
-                    </SectionCard>
-                    <SectionCard title="加入房间" subtitle="输入房间码即可">
-                        <div class="inline-col">
+            <SectionCard v-if="!connected" title="连接中继服务" subtitle="连接后即可添加道友、进入修行房">
+                <div class="connect-row">
+                    <span class="connect-address">{{ serverUrl || '还没有配置中继地址' }}</span>
+                    <AppButton :loading="busy === 'connect'" @click="connectRelay">连接中继</AppButton>
+                </div>
+                <p v-if="!serverUrl" class="muted-note">可到「修行设置」里填写服务器地址后再连接。</p>
+                <p v-if="online.status?.error" class="room-error">{{ online.status.error }}</p>
+            </SectionCard>
+
+            <template v-if="connected">
+                <div v-if="friendInvite" class="invite-banner">
+                    <span class="invite-banner__text">{{ friendInvite.fromName }} 邀你加入修行房 <b class="mono">{{ friendInvite.roomCode }}</b></span>
+                    <AppButton size="sm" :loading="busy === 'accept-invite'" @click="acceptInvite">入房</AppButton>
+                    <AppButton size="sm" variant="ghost" @click="dismissInvite">稍后</AppButton>
+                </div>
+
+                <SectionCard title="道友" subtitle="按修行号互加，随时邀约同修">
+                    <div class="add-friend">
+                        <TextInput :model-value="friendCodeInput" placeholder="输入 6 位修行号" :maxlength="6" @update:model-value="onFriendCodeInput" @enter="sendFriendRequest" />
+                        <AppButton :loading="busy === 'friend-add'" @click="sendFriendRequest">发送申请</AppButton>
+                    </div>
+
+                    <div v-if="requests.length > 0" class="requests">
+                        <h3 class="sub-title">待处理申请</h3>
+                        <ul class="request-list">
+                            <li v-for="request in requests" :key="request.fromDeviceId" class="request">
+                                <div class="request__main">
+                                    <span class="request__name">{{ request.name || '修行者' }}</span>
+                                    <span class="request__meta">{{ request.titleM || request.titleF || '修行者' }} · <span class="mono">{{ request.friendCode }}</span> · {{ relativeTime(request.createdAt) }}</span>
+                                </div>
+                                <AppButton size="sm" :loading="busy === `accept-${request.fromDeviceId}`" @click="acceptRequest(request)">接受</AppButton>
+                                <AppButton size="sm" variant="ghost" :loading="busy === `reject-${request.fromDeviceId}`" @click="rejectRequest(request)">拒绝</AppButton>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div ref="friendListRef" class="friends" :class="{ 'friends--highlight': highlightInvite }">
+                        <h3 class="sub-title">我的道友</h3>
+                        <ul v-if="friends.length > 0" class="friend-list">
+                            <li v-for="friend in friends" :key="friend.deviceId" class="friend">
+                                <span class="friend__dot" :class="{ 'friend__dot--online': friend.online }" />
+                                <div class="friend__main">
+                                    <span class="friend__name">{{ friend.name || '修行者' }}</span>
+                                    <span class="friend__meta">{{ friend.titleM || friend.titleF || '修行者' }} · <span class="mono">{{ friend.friendCode }}</span></span>
+                                </div>
+                                <span class="friend__state">{{ friend.online ? '在线' : '离线' }}</span>
+                                <AppButton v-if="inRoom" size="sm" variant="secondary" :disabled="!friend.online" :loading="busy === `invite-${friend.deviceId}`" :title="friend.online ? '' : '当前不在线'" @click="inviteFriend(friend)">
+                                    {{ invitedIds.includes(friend.deviceId) ? '已邀请' : '邀入房' }}
+                                </AppButton>
+                            </li>
+                        </ul>
+                        <p v-else class="muted-note">还没有道友，输入对方的修行号发个申请吧</p>
+                    </div>
+                </SectionCard>
+            </template>
+            </div>
+
+            <aside class="room-right">
+                <template v-if="connected">
+                    <div v-if="!inRoom" class="room-entry">
+                        <SectionCard title="立一间房" subtitle="生成房间码，邀好友同修">
                             <div class="inline-row">
+                                <TextInput v-model="roomPassphrase" placeholder="房间口令（可选）" />
+                                <AppButton :loading="busy === 'create'" @click="createRoom">立一间房</AppButton>
+                            </div>
+                        </SectionCard>
+                        <SectionCard title="加入房间" subtitle="输入房间码即可">
+                            <div class="inline-col">
                                 <TextInput :model-value="joinCode" placeholder="房间码，如 ABC234" :maxlength="8" @update:model-value="onJoinCodeInput" />
                                 <TextInput v-model="joinPassphrase" placeholder="口令（若房间有）" />
+                                <AppButton :loading="busy === 'join'" @click="joinRoom">加入房间</AppButton>
                             </div>
-                            <AppButton :loading="busy === 'join'" @click="joinRoom">加入房间</AppButton>
+                        </SectionCard>
+                    </div>
+                    <template v-else>
+                        <div class="room-card">
+                            <div class="room-card__code">
+                                <span class="room-card__label">房间码</span>
+                                <button type="button" class="room-card__value mono serif" @click="copyRoomCode">{{ online.roomCode }}</button>
+                                <span class="room-card__hint">点击复制 · {{ members.length }} 人在房 · {{ isHost ? '房主' : '成员' }}</span>
+                            </div>
+                            <div class="room-card__actions">
+                                <AppButton size="sm" variant="secondary" @click="focusInviteList">邀请道友</AppButton>
+                                <AppButton size="sm" variant="ghost" :loading="busy === 'leave'" @click="leaveRoom">离开房间</AppButton>
+                                <AppButton v-if="isHost" size="sm" variant="danger" @click="dissolveOpen = true">解散房间</AppButton>
+                            </div>
                         </div>
-                    </SectionCard>
-                </div>
-            </template>
 
-            <template v-else>
-                <div class="room-card">
-                    <div class="room-card__code">
-                        <span class="room-card__label">房间码</span>
-                        <button type="button" class="room-card__value mono serif" @click="copyRoomCode">{{ online.roomCode }}</button>
-                        <span class="room-card__hint">点击复制 · {{ members.length }} 人在房 · {{ isHost ? '房主' : '成员' }}</span>
-                    </div>
-                    <div class="room-card__actions">
-                        <AppButton size="sm" variant="secondary" @click="focusInviteList">邀请道友</AppButton>
-                        <AppButton size="sm" variant="ghost" :loading="busy === 'leave'" @click="leaveRoom">离开房间</AppButton>
-                        <AppButton v-if="isHost" size="sm" variant="danger" @click="dissolveOpen = true">解散房间</AppButton>
-                    </div>
-                </div>
+                        <SectionCard title="在线摘要" subtitle="此账号的联机状态">
+                            <div class="online-summary">
+                                <div class="online-summary__row"><span>连接状态</span><b>{{ stateLabel }}</b></div>
+                                <div class="online-summary__row"><span>在线好友</span><b>{{ friends.filter((f) => f.online).length }}</b></div>
+                                <div class="online-summary__row"><span>当前房间</span><b class="mono">{{ online.roomCode || '未入房' }}</b></div>
+                            </div>
+                        </SectionCard>
 
-                <RoomInteraction />
-            </template>
-        </template>
+                        <RoomInteraction />
+                    </template>
+                </template>
+                <SectionCard v-else title="房间" subtitle="连接中继后可建房或加入">
+                    <p class="muted-note">先连接中继，再与道友同修。</p>
+                </SectionCard>
+            </aside>
 
-        <ConfirmDialog :visible="dissolveOpen" title="解散房间" message="解散后房间内的道友都会离开，房间码随即失效。" confirm-label="解散" danger @confirm="dissolveRoom" @cancel="dissolveOpen = false" />
+            <ConfirmDialog :visible="dissolveOpen" title="解散房间" message="解散后房间内的道友都会离开，房间码随即失效。" confirm-label="解散" danger @confirm="dissolveRoom" @cancel="dissolveOpen = false" />
         </div>
     </div>
 </template>
 
 <style scoped>
 .room-view {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--gutter);
+    align-items: start;
+}
+
+.room-left,
+.room-right {
     display: flex;
     flex-direction: column;
     gap: var(--gutter);
+    min-width: 0;
+}
+
+@media (max-width: 1199px) {
+    .room-view {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .identity {
@@ -532,9 +558,47 @@ onMounted(async () => {
 }
 
 .room-entry {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gutter);
+}
+
+.room-entry > .section-card {
+    width: 100%;
+}
+
+.inline-row {
+    flex-wrap: nowrap;
+}
+
+.inline-row :deep(input) {
+    min-width: 0;
+    flex: 1;
+}
+
+.inline-col .inline-row {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.online-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+}
+
+.online-summary__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    font-size: var(--fs-sm);
+    color: var(--muted);
+}
+
+.online-summary__row b {
+    color: var(--ink);
+    font-weight: var(--fw-medium);
 }
 
 .inline-row {
