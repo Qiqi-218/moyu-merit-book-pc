@@ -1,4 +1,4 @@
-<!-- 心情·平静：Lucide meh -->
+<!-- 心情·平静：水面 -->
 <script setup lang="ts">
 import IconBase from './IconBase.vue'
 withDefaults(defineProps<{ size?: number; stroke?: number; filled?: boolean }>(), { size: 20, stroke: 1.6, filled: false })
@@ -6,9 +6,8 @@ withDefaults(defineProps<{ size?: number; stroke?: number; filled?: boolean }>()
 
 <template>
     <IconBase :size="size" :stroke="stroke" :filled="filled">
-        <path d="M15 10V9" />
-        <path d="M8 16h8" />
-        <path d="M9 10V9" />
-        <circle cx="12" cy="12" r="10" />
+        <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 1.3 0 1.9-.5 2.5-1" />
+        <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 1.3 0 1.9-.5 2.5-1" />
+        <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 1.3 0 1.9-.5 2.5-1" />
     </IconBase>
 </template>

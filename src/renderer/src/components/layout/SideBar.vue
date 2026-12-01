@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import SealLogo from './SealLogo.vue'
+import BrandMark from './BrandMark.vue'
 import { useAppStore } from '@/stores/app'
 import IconHome from '@/components/icons/IconHome.vue'
 import IconTasks from '@/components/icons/IconTasks.vue'
@@ -41,7 +41,7 @@ function isActive(path: string): boolean {
 <template>
   <aside class="sidebar">
     <div class="sidebar__brand">
-      <SealLogo :size="34" />
+      <BrandMark :size="34" />
       <div class="sidebar__brand-text">
         <strong>摸鱼功德簿</strong>
         <span>MOYU MERIT BOOK</span>

@@ -2,7 +2,7 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FarMountainSvg from '@/components/layout/FarMountainSvg.vue'
-import SealLogo from '@/components/layout/SealLogo.vue'
+import BrandMark from '@/components/layout/BrandMark.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import Field from '@/components/common/Field.vue'
 import TextInput from '@/components/common/TextInput.vue'
@@ -87,7 +87,7 @@ async function submit(): Promise<void> {
     <div class="welcome__card">
       <header class="welcome__head">
         <div class="welcome__brand">
-          <SealLogo :size="40" />
+          <BrandMark :size="40" />
           <div>
             <h1 class="page-title">首次入道</h1>
             <p class="welcome__sub">愿你在忙碌的世界里，依然保持内心的柔软。</p>

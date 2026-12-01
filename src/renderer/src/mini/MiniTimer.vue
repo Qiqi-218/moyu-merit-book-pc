@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { TimerState } from '@shared/types/dto'
 import { displaySecondsOf } from '@shared/timerMath'
+import BrandMark from '@/components/layout/BrandMark.vue'
 
 const state = ref<TimerState>({ active: null, miniWindowOpen: true })
 const seconds = ref(0)
@@ -79,7 +80,7 @@ onUnmounted(() => {
     <div class="mini__head drag-region">
       <span class="mini__label">{{ label }} · {{ statusText }}</span>
       <span class="mini__head-right">
-        <span class="mini__seal">德</span>
+        <span class="mini__seal"><BrandMark :size="20" /></span>
         <button type="button" class="mini__close no-drag" aria-label="关闭迷你计时器" @click="closeMini">×</button>
       </span>
     </div>

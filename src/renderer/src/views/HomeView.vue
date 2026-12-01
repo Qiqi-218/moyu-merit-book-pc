@@ -2,8 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/layout/PageHeader.vue'
-import FarMountainSvg from '@/components/layout/FarMountainSvg.vue'
-import SealLogo from '@/components/layout/SealLogo.vue'
+import brandMark from '@/assets/brand-mark.png'
 import SectionCard from '@/components/common/SectionCard.vue'
 import ProgressBar from '@/components/common/ProgressBar.vue'
 import AppButton from '@/components/common/AppButton.vue'
@@ -127,14 +126,13 @@ onMounted(async () => {
 
     <div class="page-content">
       <section class="hero">
-        <div class="hero__art"><FarMountainSvg height="190px" /></div>
         <div class="hero__text">
           <p class="hero__brand">摸鱼功德簿 · MOYU MERIT BOOK</p>
           <p class="hero__greeting">{{ greeting }}</p>
           <h2 class="hero__quote serif">心随境转是凡夫，境随心转是圣贤</h2>
           <p class="hero__meta">今日课业 {{ completedCount }} / {{ totalCount }} 已了</p>
         </div>
-        <div class="hero__seal"><SealLogo :size="52" /></div>
+        <div class="hero__illus"><img :src="brandMark" alt="摸鱼功德簿" /></div>
       </section>
 
       <SectionCard title="今日修行" subtitle="正念与逍遥，今日各积一分" class="home-value">
@@ -724,6 +722,66 @@ onMounted(async () => {
 
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hero__art {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: right center;
+}
+.hero__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, var(--bg) 34%, rgba(245, 241, 231, 0.7) 60%, rgba(245, 241, 231, 0.15));
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-7);
+  height: 190px;
+  padding: 0;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--green-soft) 100%);
+}
+.hero__text {
+  flex: 1;
+  min-width: 0;
+}
+.hero__illus {
+  flex: 0 0 180px;
+  width: 180px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-right: var(--sp-6);
+}
+.hero__illus img {
+  max-width: none;
+  width: 180px;
+  height: 150px;
+  object-fit: contain;
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-1);
+  outline: 1px solid var(--line-soft);
+  outline-offset: -1px;
+}
+@media (max-width: 768px) {
+  .hero {
+    height: auto;
+    min-height: 180px;
+  }
+  .hero__illus {
+    display: none;
+  }
+  .hero__text {
+    max-width: none;
+    padding: var(--sp-4);
   }
 }
 </style>

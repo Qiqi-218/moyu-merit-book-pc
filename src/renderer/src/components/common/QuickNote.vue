@@ -1,26 +1,15 @@
 <script setup lang="ts">
+import { emotionIcon } from '@/utils/emotionIcon'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import SealLogo from '@/components/layout/SealLogo.vue'
+import BrandMark from '@/components/layout/BrandMark.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import TextArea from '@/components/common/TextArea.vue'
 import { useUiStore } from '@/stores/ui'
 import { useTodayStore } from '@/stores/today'
 import { useAppStore } from '@/stores/app'
 import type { InstanceView } from '@shared/types/dto'
-import MoodHappy from '@/components/icons/MoodHappy.vue'
-import MoodCalm from '@/components/icons/MoodCalm.vue'
-import MoodLow from '@/components/icons/MoodLow.vue'
-import MoodAnxious from '@/components/icons/MoodAnxious.vue'
-import MoodTired from '@/components/icons/MoodTired.vue'
 
-function emotionIcon(id: string) {
-    if (id.includes('happy') || id.includes('warm') || id.includes('expect')) return MoodHappy
-    if (id.includes('low')) return MoodLow
-    if (id.includes('anxious')) return MoodAnxious
-    if (id.includes('tired')) return MoodTired
-    return MoodCalm
-}
 
 const router = useRouter()
 const ui = useUiStore()
@@ -32,6 +21,7 @@ const EMOTIONS = [
   { id: 'emotion-happy', name: '开心' },
   { id: 'emotion-tired', name: '疲惫' },
   { id: 'emotion-anxious', name: '焦虑' },
+  { id: 'emotion-lonely', name: '孤独' },
   { id: 'emotion-expect', name: '期待' },
   { id: 'emotion-warm', name: '温暖' }
 ]
@@ -116,7 +106,7 @@ onUnmounted(() => {
     <div class="quick" role="dialog" aria-modal="true" aria-label="速记">
       <header class="quick__head">
         <div class="quick__brand">
-          <SealLogo :size="30" />
+          <BrandMark :size="30" />
           <div>
             <h2 class="quick__title serif">速记</h2>
             <p class="quick__subtitle">随手一记，不打断当下</p>

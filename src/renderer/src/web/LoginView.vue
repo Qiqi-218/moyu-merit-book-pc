@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import SealLogo from '@/components/layout/SealLogo.vue'
-import FarMountainSvg from '@/components/layout/FarMountainSvg.vue'
+import BrandMark from '@/components/layout/BrandMark.vue'
+import brandHero from '@/assets/brand-hero.jpg'
 import Field from '@/components/common/Field.vue'
 import TextInput from '@/components/common/TextInput.vue'
 import AppButton from '@/components/common/AppButton.vue'
@@ -88,10 +88,10 @@ async function submit(): Promise<void> {
   <div class="login-page">
     <div class="login-shell">
       <aside class="login-art">
-        <div class="login-art__mountain"><FarMountainSvg height="100%" /></div>
+        <div class="login-art__bg" :style="{ backgroundImage: `url(${brandHero})` }"></div>
         <div class="login-art__inner">
           <div class="login-art__brand">
-            <SealLogo :size="44" />
+            <BrandMark :size="44" />
             <span>摸鱼功德簿</span>
           </div>
           <p class="login-art__quote serif">心随境转是凡夫<br />境随心转是圣贤</p>
@@ -102,7 +102,7 @@ async function submit(): Promise<void> {
       <section class="login-card">
         <header class="login-head">
           <div class="login-head__brand">
-            <SealLogo :size="34" />
+            <BrandMark :size="40" />
             <span>摸鱼功德簿</span>
           </div>
           <h1 class="login-head__title serif">{{ mode === 'login' ? '道友，请入座' : '结缘入道' }}</h1>
@@ -301,5 +301,22 @@ async function submit(): Promise<void> {
   .login-head__brand {
     display: inline-flex;
   }
+}
+
+.login-art__bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.login-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(0deg, rgba(245, 241, 231, 0.82), rgba(232, 239, 233, 0.32));
+}
+.login-art__inner {
+  z-index: 2;
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import SealLogo from '@/components/layout/SealLogo.vue'
+import BrandMark from '@/components/layout/BrandMark.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import { useUiStore } from '@/stores/ui'
 import { useSettingsStore } from '@/stores/settings'
@@ -139,7 +139,7 @@ onUnmounted(() => {
     <div class="guide" role="dialog" aria-modal="true" aria-label="使用教学">
       <header class="guide__head">
         <div class="guide__brand">
-          <SealLogo :size="34" />
+          <BrandMark :size="34" />
           <div>
             <h2 class="guide__title serif">使用教学</h2>
             <p class="guide__subtitle">几步走完，便能自在修行</p>

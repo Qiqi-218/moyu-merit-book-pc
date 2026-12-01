@@ -1,21 +1,9 @@
 <script setup lang="ts">
+import { emotionIcon } from '@/utils/emotionIcon'
 import { computed, onMounted } from 'vue'
 import { formatShortCN } from '@shared/dateUtils'
 import { useInsightsStore } from '@/stores/insights'
-import MoodHappy from '@/components/icons/MoodHappy.vue'
-import MoodCalm from '@/components/icons/MoodCalm.vue'
-import MoodLow from '@/components/icons/MoodLow.vue'
-import MoodAnxious from '@/components/icons/MoodAnxious.vue'
-import MoodTired from '@/components/icons/MoodTired.vue'
 
-function emotionIcon(value: string) {
-  const key = String(value || '')
-  if (key.includes('happy') || key.includes('joy') || key.includes('开心')) return MoodHappy
-  if (key.includes('low') || key.includes('sad') || key.includes('低落')) return MoodLow
-  if (key.includes('anxious') || key.includes('worr') || key.includes('焦虑')) return MoodAnxious
-  if (key.includes('tired') || key.includes('疲惫')) return MoodTired
-  return MoodCalm
-}
 
 const insights = useInsightsStore()
 

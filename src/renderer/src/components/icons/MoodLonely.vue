@@ -1,4 +1,4 @@
-<!-- 心情·低落：Lucide frown -->
+<!-- 心情·孤独：孤月：Lucide moon-star -->
 <script setup lang="ts">
 import IconBase from './IconBase.vue'
 withDefaults(defineProps<{ size?: number; stroke?: number; filled?: boolean }>(), { size: 20, stroke: 1.6, filled: false })
@@ -6,9 +6,8 @@ withDefaults(defineProps<{ size?: number; stroke?: number; filled?: boolean }>()
 
 <template>
     <IconBase :size="size" :stroke="stroke" :filled="filled">
-        <path d="M15 10V9" />
-        <path d="M9 10V9" />
-        <path d="M9 16a5 5 0 016 0" />
-        <circle cx="12" cy="12" r="10" />
+        <path d="M18 5h4" />
+        <path d="M20 3v4" />
+        <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
     </IconBase>
 </template>

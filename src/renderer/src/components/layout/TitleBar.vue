@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import SealLogo from './SealLogo.vue'
+import BrandMark from './BrandMark.vue'
 
 const maximized = ref(false)
 const isWeb = document.documentElement.dataset.platform === 'web'
@@ -34,7 +34,7 @@ onUnmounted(() => {
 <template>
   <header class="titlebar drag-region">
     <div class="titlebar__left">
-      <SealLogo :size="20" />
+      <BrandMark :size="20" />
       <span class="titlebar__name">摸鱼功德簿</span>
     </div>
     <div v-if="!isWeb" class="titlebar__right no-drag">

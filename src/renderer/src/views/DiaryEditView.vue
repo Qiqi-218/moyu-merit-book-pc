@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { emotionIcon } from '@/utils/emotionIcon'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/layout/PageHeader.vue'
@@ -7,19 +8,7 @@ import Field from '@/components/common/Field.vue'
 import TextArea from '@/components/common/TextArea.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import EmotionChip from '@/components/common/EmotionChip.vue'
-import MoodHappy from '@/components/icons/MoodHappy.vue'
-import MoodCalm from '@/components/icons/MoodCalm.vue'
-import MoodLow from '@/components/icons/MoodLow.vue'
-import MoodAnxious from '@/components/icons/MoodAnxious.vue'
-import MoodTired from '@/components/icons/MoodTired.vue'
 
-function emotionIcon(id: string) {
-  if (id.includes('happy')) return MoodHappy
-  if (id.includes('low')) return MoodLow
-  if (id.includes('anxious')) return MoodAnxious
-  if (id.includes('tired')) return MoodTired
-  return MoodCalm
-}
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useAppStore } from '@/stores/app'
 import { useDiaryStore } from '@/stores/diary'
