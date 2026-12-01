@@ -3,22 +3,31 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import SealLogo from './SealLogo.vue'
 import { useAppStore } from '@/stores/app'
+import IconHome from '@/components/icons/IconHome.vue'
+import IconTasks from '@/components/icons/IconTasks.vue'
+import IconMind from '@/components/icons/IconMind.vue'
+import IconMood from '@/components/icons/IconMood.vue'
+import IconRecords from '@/components/icons/IconRecords.vue'
+import IconTimer from '@/components/icons/IconTimer.vue'
+import IconRoom from '@/components/icons/IconRoom.vue'
+import IconSelf from '@/components/icons/IconSelf.vue'
+import IconSettings from '@/components/icons/IconSettings.vue'
 
 const route = useRoute()
 const app = useAppStore()
 
 const primary = [
-  { path: '/', label: '修身', icon: 'home' },
-  { path: '/events', label: '修行事项', icon: 'list' },
-  { path: '/mind', label: '修心', icon: 'moon' },
-  { path: '/mood', label: '情绪', icon: 'mood' },
-  { path: '/records', label: '卷宗', icon: 'book' }
+  { path: '/', label: '修身', icon: IconHome },
+  { path: '/events', label: '修行事项', icon: IconTasks },
+  { path: '/mind', label: '修心', icon: IconMind },
+  { path: '/mood', label: '情绪', icon: IconMood },
+  { path: '/records', label: '卷宗', icon: IconRecords }
 ] as const
 
 const secondary = [
-  { path: '/timer', label: '番茄钟', icon: 'timer' },
-  { path: '/room', label: '修行房', icon: 'user' },
-  { path: '/self', label: '灵台', icon: 'user' }
+  { path: '/timer', label: '番茄钟', icon: IconTimer },
+  { path: '/room', label: '修行房', icon: IconRoom },
+  { path: '/self', label: '灵台', icon: IconSelf }
 ] as const
 
 const version = computed(() => app.version?.appVersion ?? '1.0.0')
@@ -48,21 +57,7 @@ function isActive(path: string): boolean {
         :class="{ 'nav-item--active': isActive(item.path) }"
       >
         <span class="nav-item__icon" aria-hidden="true">
-          <svg v-if="item.icon === 'home'" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 9.5 10 3l7 6.5" /><path d="M5 8.5V17h10V8.5" />
-          </svg>
-          <svg v-else-if="item.icon === 'list'" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-            <path d="M4 5.5h12M4 10h12M4 14.5h8" />
-          </svg>
-          <svg v-else-if="item.icon === 'moon'" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M15.5 12.5A6 6 0 0 1 7.5 4.5a6 6 0 1 0 8 8Z" />
-          </svg>
-          <svg v-else-if="item.icon === 'mood'" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10" cy="10" r="6.6" /><path d="M7.6 8.6h.01M12.4 8.6h.01" /><path d="M6.9 12.2c.8 1 1.8 1.5 3.1 1.5s2.3-.5 3.1-1.5" />
-          </svg>
-          <svg v-else width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v13H5.5A1.5 1.5 0 0 0 4 17.5v-13Z" /><path d="M4 16.5A1.5 1.5 0 0 1 5.5 15H16" />
-          </svg>
+          <component :is="item.icon" :size="20" :filled="isActive(item.path)" />
         </span>
         <span>{{ item.label }}</span>
       </RouterLink>
@@ -76,22 +71,15 @@ function isActive(path: string): boolean {
         class="nav-sub"
         :class="{ 'nav-sub--active': isActive(item.path) }"
       >
-        <span aria-hidden="true">
-          <svg v-if="item.icon === 'timer'" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10" cy="11" r="6.5" /><path d="M10 7.5V11l2.5 1.5" /><path d="M8 2.5h4" />
-          </svg>
-          <svg v-else width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10" cy="6.5" r="3" /><path d="M4.5 17c.6-3 2.8-4.5 5.5-4.5S14.9 14 15.5 17" />
-          </svg>
+        <span class="nav-item__icon" aria-hidden="true">
+          <component :is="item.icon" :size="20" :filled="isActive(item.path)" />
         </span>
         {{ item.label }}
       </RouterLink>
 
       <RouterLink to="/settings" class="nav-sub" :class="{ 'nav-sub--active': route.path === '/settings' }">
-        <span aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10" cy="10" r="2.6" /><path d="M10 3v1.4M10 15.6V17M3 10h1.4M15.6 10H17M4.6 4.6l1 1M14.4 14.4l1 1M15.4 4.6l-1 1M5.6 14.4l-1 1" />
-          </svg>
+        <span class="nav-item__icon" aria-hidden="true">
+          <IconSettings :size="18" :filled="route.path === '/settings'" />
         </span>
         修行设置
       </RouterLink>
@@ -183,6 +171,8 @@ function isActive(path: string): boolean {
 
 .nav-item__icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: currentColor;
 }
 

@@ -7,7 +7,12 @@ import SealLogo from '@/components/layout/SealLogo.vue'
 import SectionCard from '@/components/common/SectionCard.vue'
 import ProgressBar from '@/components/common/ProgressBar.vue'
 import AppButton from '@/components/common/AppButton.vue'
+import IconTasks from '@/components/icons/IconTasks.vue'
+import IconTimer from '@/components/icons/IconTimer.vue'
+import IconMind from '@/components/icons/IconMind.vue'
+import IconRecords from '@/components/icons/IconRecords.vue'
 import Badge from '@/components/common/Badge.vue'
+
 import EmptyState from '@/components/common/EmptyState.vue'
 import Modal from '@/components/common/Modal.vue'
 import { useAppStore } from '@/stores/app'
@@ -208,18 +213,7 @@ onMounted(async () => {
               <Badge v-if="sample" variant="sample">示例</Badge>
             </template>
             <div class="judge">
-              <div class="judge__seal" aria-hidden="true">
-                <svg viewBox="0 0 64 64" class="judge__portrait" role="img" aria-label="判官">
-                  <circle cx="32" cy="32" r="30" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4" />
-                  <path d="M18 23h28l-3-6H21z" fill="var(--gold-deep)" opacity="0.85" />
-                  <rect x="14" y="23" width="36" height="4" rx="2" fill="var(--gold-deep)" />
-                  <circle cx="32" cy="38" r="11.5" fill="var(--surface)" stroke="var(--gold-deep)" stroke-width="1.2" />
-                  <circle cx="27.5" cy="36.5" r="1.5" fill="var(--ink)" />
-                  <circle cx="36.5" cy="36.5" r="1.5" fill="var(--ink)" />
-                  <path d="M26 43c1.8 2.6 3.8 3.8 6 3.8s4.2-1.2 6-3.8" fill="none" stroke="var(--gold-deep)" stroke-width="1.3" stroke-linecap="round" />
-                  <path d="M32 28.5v3" stroke="var(--gold-deep)" stroke-width="1.2" stroke-linecap="round" />
-                </svg>
-              </div>
+
               <div class="judge__main">
                 <div class="verdict">
                   <span class="verdict__mark serif">“</span>
@@ -240,10 +234,10 @@ onMounted(async () => {
 
           <SectionCard title="快捷入口" subtitle="常用去处">
             <div class="quick-grid">
-              <button type="button" class="quick" @click="router.push('/events')"><span aria-hidden="true">🗂</span>修行事项</button>
-              <button type="button" class="quick" @click="router.push('/timer')"><span aria-hidden="true">⏳</span>番茄钟</button>
-              <button type="button" class="quick" @click="router.push('/mind/diary/new')"><span aria-hidden="true">✍️</span>写手记</button>
-              <button type="button" class="quick" @click="router.push('/records')"><span aria-hidden="true">📜</span>修行卷宗</button>
+              <button type="button" class="quick" @click="router.push('/events')"><IconTasks :size="16" />修行事项</button>
+              <button type="button" class="quick" @click="router.push('/timer')"><IconTimer :size="16" />番茄钟</button>
+              <button type="button" class="quick" @click="router.push('/mind/diary/new')"><IconMind :size="16" />写手记</button>
+              <button type="button" class="quick" @click="router.push('/records')"><IconRecords :size="16" />修行卷宗</button>
             </div>
           </SectionCard>
 

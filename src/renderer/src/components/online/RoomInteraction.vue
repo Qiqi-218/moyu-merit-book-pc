@@ -108,7 +108,25 @@ onUnmounted(() => {
   if (ticker !== null) window.clearInterval(ticker)
 })
 
-const EMOJIS = ['🙏', '🌿', '☕', '🌸', '💪', '😊', '🍵', '✨']
+import IconBow from '@/components/icons/IconBow.vue'
+import IconLeaf from '@/components/icons/IconLeaf.vue'
+import IconCup from '@/components/icons/IconCup.vue'
+import IconFlower from '@/components/icons/IconFlower.vue'
+import IconFist from '@/components/icons/IconFist.vue'
+import IconSmile from '@/components/icons/IconSmile.vue'
+import IconTea from '@/components/icons/IconTea.vue'
+import IconSpark from '@/components/icons/IconSpark.vue'
+
+const EMOJIS = [
+  { value: '🙏', label: '合十', icon: IconBow },
+  { value: '🌿', label: '一叶', icon: IconLeaf },
+  { value: '☕', label: '茶盏', icon: IconCup },
+  { value: '🌸', label: '一朵', icon: IconFlower },
+  { value: '💪', label: '鼓舞', icon: IconFist },
+  { value: '😊', label: '微笑', icon: IconSmile },
+  { value: '🍵', label: '一盏茶', icon: IconTea },
+  { value: '✨', label: '微光', icon: IconSpark }
+]
 
 async function sendChat(): Promise<void> {
   const text = chatText.value.trim()
@@ -178,7 +196,7 @@ watch(messages, async () => {
       </div>
 
       <div class="chat-emoji">
-        <button v-for="emoji in EMOJIS" :key="emoji" type="button" class="chat-emoji__btn" @click="sendEmoji(emoji)">{{ emoji }}</button>
+        <button v-for="item in EMOJIS" :key="item.value" type="button" class="chat-emoji__btn" :title="item.label" :aria-label="item.label" @click="sendEmoji(item.value)"><component :is="item.icon" :size="18" /></button>
       </div>
 
       <div class="chat-send">
@@ -356,13 +374,16 @@ watch(messages, async () => {
 .chat-emoji {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: var(--sp-2);
 }
 
 .chat-emoji__btn {
-  width: 32px;
-  height: 32px;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--r-btn);
   border: 1px solid var(--line);
   background: var(--surface-2);

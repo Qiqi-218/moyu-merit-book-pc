@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
+
 defineProps<{
-  emoji: string
+  emoji?: string
+  icon?: Component
   name: string
   color: string
   softColor: string
@@ -20,7 +23,8 @@ const emit = defineEmits<{ (event: 'select'): void }>()
     :disabled="disabled"
     @click="emit('select')"
   >
-    <span class="emotion-chip__emoji" aria-hidden="true">{{ emoji }}</span>
+    <span v-if="icon" class="emotion-chip__icon" aria-hidden="true"><component :is="icon" :size="16" /></span>
+    <span v-else-if="emoji" class="emotion-chip__emoji" aria-hidden="true">{{ emoji }}</span>
     <span>{{ name }}</span>
   </button>
 </template>
@@ -30,34 +34,25 @@ const emit = defineEmits<{ (event: 'select'): void }>()
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  padding: 4px 12px;
   border-radius: var(--r-pill);
   border: 1px solid var(--line);
-  background: var(--surface-2);
-  font-size: var(--fs-note);
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
-}
-
-.emotion-chip:hover:not(:disabled) {
-  border-color: currentColor;
-}
-
-.emotion-chip:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.emotion-chip--active {
-  border-width: 1.5px;
-  font-weight: 500;
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 
 .emotion-chip:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
+.emotion-chip__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
 .emotion-chip__emoji {
-  font-size: 15px;
+  line-height: 1;
 }
 </style>

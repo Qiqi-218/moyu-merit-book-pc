@@ -7,6 +7,8 @@ import Segmented from '@/components/common/Segmented.vue'
 import Badge from '@/components/common/Badge.vue'
 import ProgressBar from '@/components/common/ProgressBar.vue'
 import AppButton from '@/components/common/AppButton.vue'
+import IconBadge from '@/components/icons/IconBadge.vue'
+import IconLock from '@/components/icons/IconLock.vue'
 import { useAchievementsStore } from '@/stores/achievements'
 import { DEFAULT_RULES } from '@shared/defaultRules'
 import type { AchievementDef } from '@shared/types/rules'
@@ -163,7 +165,7 @@ onMounted(async () => {
             :class="{ 'ach-card--locked': !unlockedIds.has(item.id) }"
             :title="item.description"
           >
-            <span class="ach-card__emoji">{{ unlockedIds.has(item.id) ? item.emoji : '🔒' }}</span>
+            <span class="ach-card__emoji"><IconBadge v-if="unlockedIds.has(item.id)" :size="24" /><IconLock v-else :size="24" /></span>
             <div class="ach-card__body">
               <div class="ach-card__name">{{ item.name }}</div>
               <div class="ach-card__desc">{{ item.description }}</div>

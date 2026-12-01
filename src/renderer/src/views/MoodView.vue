@@ -1,6 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import MoodHappy from '@/components/icons/MoodHappy.vue'
+import MoodCalm from '@/components/icons/MoodCalm.vue'
+import MoodLow from '@/components/icons/MoodLow.vue'
+import MoodAnxious from '@/components/icons/MoodAnxious.vue'
+import MoodTired from '@/components/icons/MoodTired.vue'
+
+function moodIcon(tagId: string) {
+  const id = String(tagId || '')
+  if (id.includes('happy') || id.includes('joy')) return MoodHappy
+  if (id.includes('anx') || id.includes('worr')) return MoodAnxious
+  if (id.includes('tired') || id.includes('exhaust')) return MoodTired
+  if (id.includes('low') || id.includes('sad') || id.includes('down')) return MoodLow
+  return MoodCalm
+}
 import PageHeader from '@/components/layout/PageHeader.vue'
 import SectionCard from '@/components/common/SectionCard.vue'
 import AppButton from '@/components/common/AppButton.vue'
@@ -147,7 +161,7 @@ onMounted(() => {
             <ul class="donut-legend">
               <li v-for="item in report?.distribution" :key="item.tagId">
                 <span class="donut-legend__dot" :style="{ background: item.color }" />
-                <span class="donut-legend__name">{{ item.emoji }} {{ item.name }}</span>
+                <span class="donut-legend__name"><component :is="moodIcon(item.tagId)" :size="16" /> {{ item.name }}</span>
                 <span class="donut-legend__count mono">{{ percentOf(item.count) }}%</span>
               </li>
             </ul>
@@ -165,7 +179,7 @@ onMounted(() => {
             <span class="timeline__date">{{ group.label }}</span>
             <button v-for="item in group.items" :key="item.id" type="button" class="timeline__item" @click="openDiary(item.id)">
               <div class="timeline__head">
-                <span class="timeline__tag">{{ item.emoji }} {{ item.tagName }}</span>
+                <span class="timeline__tag"><component :is="moodIcon(item.tagId)" :size="14" /> {{ item.tagName }}</span>
                 <span class="timeline__dots" aria-hidden="true">
                   <i v-for="(dot, index) in intensityDots(item.intensity)" :key="index" :class="{ 'is-on': dot === 1 }" />
                 </span>

@@ -8,6 +8,19 @@ import { useUiStore } from '@/stores/ui'
 import { useTodayStore } from '@/stores/today'
 import { useAppStore } from '@/stores/app'
 import type { InstanceView } from '@shared/types/dto'
+import MoodHappy from '@/components/icons/MoodHappy.vue'
+import MoodCalm from '@/components/icons/MoodCalm.vue'
+import MoodLow from '@/components/icons/MoodLow.vue'
+import MoodAnxious from '@/components/icons/MoodAnxious.vue'
+import MoodTired from '@/components/icons/MoodTired.vue'
+
+function emotionIcon(id: string) {
+    if (id.includes('happy') || id.includes('warm') || id.includes('expect')) return MoodHappy
+    if (id.includes('low')) return MoodLow
+    if (id.includes('anxious')) return MoodAnxious
+    if (id.includes('tired')) return MoodTired
+    return MoodCalm
+}
 
 const router = useRouter()
 const ui = useUiStore()
@@ -15,12 +28,12 @@ const today = useTodayStore()
 const app = useAppStore()
 
 const EMOTIONS = [
-  { id: 'emotion-calm', emoji: '🍃', name: '平静' },
-  { id: 'emotion-happy', emoji: '😊', name: '开心' },
-  { id: 'emotion-tired', emoji: '😪', name: '疲惫' },
-  { id: 'emotion-anxious', emoji: '😰', name: '焦虑' },
-  { id: 'emotion-expect', emoji: '✨', name: '期待' },
-  { id: 'emotion-warm', emoji: '🌤', name: '温暖' }
+  { id: 'emotion-calm', name: '平静' },
+  { id: 'emotion-happy', name: '开心' },
+  { id: 'emotion-tired', name: '疲惫' },
+  { id: 'emotion-anxious', name: '焦虑' },
+  { id: 'emotion-expect', name: '期待' },
+  { id: 'emotion-warm', name: '温暖' }
 ]
 
 const tab = ref<'note' | 'check'>('note')
@@ -127,7 +140,7 @@ onUnmounted(() => {
             :aria-pressed="emotion === item.id"
             @click="emotion = item.id"
           >
-            <span class="quick__emoji" aria-hidden="true">{{ item.emoji }}</span>
+            <span class="quick__emoji" aria-hidden="true"><component :is="emotionIcon(item.id)" :size="16" /></span>
             <span>{{ item.name }}</span>
           </button>
         </div>

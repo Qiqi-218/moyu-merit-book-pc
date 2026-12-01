@@ -7,6 +7,8 @@ import SealAvatar from '@/components/common/SealAvatar.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import Badge from '@/components/common/Badge.vue'
 import ProgressBar from '@/components/common/ProgressBar.vue'
+import IconBadge from '@/components/icons/IconBadge.vue'
+import IconLock from '@/components/icons/IconLock.vue'
 import Modal from '@/components/common/Modal.vue'
 import Field from '@/components/common/Field.vue'
 import TextInput from '@/components/common/TextInput.vue'
@@ -152,7 +154,7 @@ onMounted(async () => {
             </template>
             <div class="badge-strip">
               <div v-for="item in strip" :key="item.id" class="mini-badge" :class="{ 'mini-badge--locked': !unlockedIds.has(item.id) }">
-                <span class="mini-badge__emoji">{{ unlockedIds.has(item.id) ? item.emoji : '🔒' }}</span>
+                <span class="mini-badge__emoji"><IconBadge v-if="unlockedIds.has(item.id)" :size="20" class="mini-badge__gold" /><IconLock v-else :size="20" /></span>
                 <span class="mini-badge__name">{{ item.name }}</span>
               </div>
             </div>

@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import IconMute from '@/components/icons/IconMute.vue'
+import IconRain from '@/components/icons/IconRain.vue'
+import IconStream from '@/components/icons/IconStream.vue'
+import IconNoise from '@/components/icons/IconNoise.vue'
+
+const AMBIENT_ICONS: Record<string, typeof IconMute> = { off: IconMute, rain: IconRain, stream: IconStream, white: IconNoise }
+const AMBIENT_DESCS: Record<string, string> = { off: '安静专注', rain: '淅沥雨声', stream: '潺潺流水', white: '均匀白噪' }
 import { useRoute } from 'vue-router'
 import PageHeader from '@/components/layout/PageHeader.vue'
 import SectionCard from '@/components/common/SectionCard.vue'
@@ -346,30 +353,37 @@ onUnmounted(() => {
         </SectionCard>
 
         <SectionCard title="环境音" subtitle="本地合成 · 无音频文件">
-          <div class="timer__ambient-body">
-            <div class="timer__ambient-kinds">
-              <button
-                v-for="key in AMBIENT_KINDS"
-                :key="key"
-                type="button"
-                class="timer__ambient-btn"
-                :class="{ 'timer__ambient-btn--active': ambient.kind.value === key }"
-                :aria-pressed="ambient.kind.value === key"
-                @click="ambient.setKind(key)"
-              >
-                {{ AMBIENT_LABELS[key] }}
-              </button>
-            </div>
+          <div class="ambient-cards">
+            <button
+              v-for="key in AMBIENT_KINDS"
+              :key="key"
+              type="button"
+              class="ambient-card"
+              :class="{ 'ambient-card--active': ambient.kind.value === key }"
+              :aria-pressed="ambient.kind.value === key"
+              @click="ambient.setKind(key)"
+            >
+              <span class="ambient-card__icon">
+                <component :is="AMBIENT_ICONS[key]" :size="20" :filled="ambient.kind.value === key" />
+              </span>
+              <span class="ambient-card__name">{{ AMBIENT_LABELS[key] }}</span>
+              <span class="ambient-card__desc">{{ AMBIENT_DESCS[key] }}</span>
+            </button>
+          </div>
+          <div class="ambient-volume">
+            <IconMute :size="16" class="ambient-volume__icon" />
             <input
-              class="timer__ambient-volume"
+              class="ambient-volume__range"
               type="range"
               min="0"
               max="1"
               step="0.05"
               :value="ambient.volume.value"
+              :disabled="ambient.kind.value === 'mute'"
               aria-label="环境音音量"
               @input="onAmbientVolume"
             />
+            <span class="ambient-volume__pct mono">{{ Math.round(ambient.volume.value * 100) }}%</span>
           </div>
         </SectionCard>
       </div>
@@ -430,6 +444,129 @@ onUnmounted(() => {
   .timer-grid > :nth-child(4) {
     grid-column: 1;
     grid-row: 2;
+  }
+}
+
+/* 环境音：2×2 图标卡片 + 独立音量行 */
+.ambient-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.ambient-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+
+.ambient-card--active {
+  background: var(--green-soft);
+  border-color: var(--green-500);
+  color: var(--green-700);
+}
+
+.ambient-card {
+  min-height: 88px;
+}
+
+.ambient-card__icon {
+  display: inline-flex;
+  margin-bottom: 2px;
+  color: var(--text-2);
+}
+
+.ambient-card__name {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  color: var(--ink);
+}
+
+.ambient-card__desc {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.ambient-card--active .ambient-card__icon {
+  color: var(--green-700);
+}
+
+.ambient-card--active .ambient-card__icon {
+  animation: ambient-breathe 2.8s var(--ease-in-out) infinite;
+}
+
+@keyframes ambient-breathe {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.ambient-volume {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.ambient-volume__icon {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.ambient-volume__range {
+  flex: 1;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  accent-color: var(--green-600);
+}
+
+.ambient-volume__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--green-600);
+  border: 2px solid var(--surface);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+
+.ambient-volume__range:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ambient-volume__pct {
+  flex: 0 0 auto;
+  width: 44px;
+  text-align: right;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+@media (max-width: 768px) {
+  .ambient-cards {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
