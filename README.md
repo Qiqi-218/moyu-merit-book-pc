@@ -182,6 +182,7 @@ hwict/
 - [规则文件说明](docs/rules.md)
 - [联机中继](server/relay/README.md)
 - [网页服务](server/web/README.md)
+- [RDS / Redis 接入](docs/RDS-REDIS.md)
 - [变更日志](CHANGELOG.md)
 
 ## 许可
@@ -197,6 +198,19 @@ hwict/
 未配置 Key 时回退为规则判词，不阻塞使用：
 
 ![](docs/screenshots/ai-fallback.png)
+
+## 数据存储（RDS / Redis，可选）
+
+网页版默认用本地 `users.json`/`invites.json` + 内存会话与限流；可切换为华为云 **RDS for MySQL** 与 **DCS Redis**，未配置即回退、不改变现有行为。详见 [docs/RDS-REDIS.md](docs/RDS-REDIS.md)。
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `RDS_HOST` / `RDS_PORT` | 空 / `3306` | RDS 内网地址与端口 |
+| `RDS_USER` / `RDS_PASSWORD` / `RDS_DATABASE` | `root` / 空 / 空 | RDS 账号、密码、库名 |
+| `REDIS_HOST` / `REDIS_PORT` | 空 / `6379` | DCS 内网地址与端口 |
+| `REDIS_PASSWORD` / `REDIS_DB` | 空 / `0` | Redis 密码与库号 |
+
+迁移：`node server/web/scripts/migrate-to-rds.mjs [--dry-run]`；`/healthz` 的 `backends` 字段可确认当前后端。
 
 ## 许可
 

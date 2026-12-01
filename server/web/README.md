@@ -94,3 +94,18 @@ systemd、Node 22、环境变量、HTTPS 与验收见 [部署文档](../../docs/
 | `MAAS_MODEL` | `deepseek-v4.1-flash-1017` | 模型名 |
 | `MAAS_TIMEOUT_MS` | `25000` | AI 请求超时毫秒 |
 | `MAAS_MOCK` | 空 | 设 `1` 返回固定示例，便于无 Key 验收 |
+
+## RDS / Redis（可选，持久化后端）
+
+默认使用 `users.json` / `invites.json` + 内存会话与限流。配置以下变量即切换到华为云 RDS for MySQL / DCS Redis；不配置或连接失败时自动回退，行为不变。详见 [docs/RDS-REDIS.md](../../docs/RDS-REDIS.md)。
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `RDS_HOST` / `RDS_PORT` | 空 / `3306` | RDS 内网地址与端口（不配置 `RDS_HOST` 即用 JSON） |
+| `RDS_USER` / `RDS_PASSWORD` / `RDS_DATABASE` | `root` / 空 / 空 | RDS 账号、密码、库名 |
+| `REDIS_HOST` / `REDIS_PORT` | 空 / `6379` | DCS 内网地址与端口（不配置 `REDIS_HOST` 即用内存） |
+| `REDIS_PASSWORD` / `REDIS_DB` | 空 / `0` | Redis 密码与库号 |
+
+- `/healthz` 返回 `backends: { users, invites, sessions, rate }` 与 `db: 'ok'|'degraded'`。
+- 迁移现有 JSON 数据：`node server/web/scripts/migrate-to-rds.mjs [--dry-run]`。
+- 构建将 `mysql2`、`ioredis` 设为 esbuild external，**部署需 `npm install --omit=dev`** 安装生产依赖后运行。

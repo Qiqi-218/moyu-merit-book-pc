@@ -4,6 +4,7 @@ import { AuthService } from './auth'
 import { EventHub } from './events'
 import { createHttpServer } from './http'
 import { createWebPlatform } from './platform'
+import { createPersistence } from './persistence'
 import { RuntimeManager } from './runtime'
 
 interface WebConfig {
@@ -56,7 +57,12 @@ async function main(): Promise<void> {
     const clock = (): number => Date.now()
 
     const events = new EventHub()
-    const auth = new AuthService(config.dataDir, config.inviteCodes)
+    const persistence = await createPersistence({ dataDir: config.dataDir })
+    const auth = new AuthService(config.inviteCodes, {
+        userStore: persistence.userStore,
+        inviteStore: persistence.inviteStore,
+        sessionStore: persistence.sessionStore
+    })
     const runtime = new RuntimeManager(
         {
             dataDir: config.dataDir,
@@ -82,6 +88,9 @@ async function main(): Promise<void> {
         runtime,
         events,
         platform,
+        rateLimiter: persistence.rateLimiter,
+        backends: persistence.backends,
+        db: persistence.db,
         webDistDir,
         startedAt
     })
@@ -92,7 +101,7 @@ async function main(): Promise<void> {
     })
 
     server.listen(config.port, config.host, () => {
-        console.log(JSON.stringify({ event: 'web_listen', host: config.host, port: config.port, dataDir: config.dataDir }))
+        console.log(JSON.stringify({ event: 'web_listen', host: config.host, port: config.port, dataDir: config.dataDir, backends: persistence.backends, db: persistence.db }))
     })
 
     let shuttingDown = false
@@ -102,7 +111,7 @@ async function main(): Promise<void> {
         console.log(JSON.stringify({ event: 'web_shutdown', signal }))
         events.closeAll()
         server.close(() => {
-            process.exit(0)
+            void persistence.close().finally(() => process.exit(0))
         })
         setTimeout(() => process.exit(0), 3000).unref()
     }

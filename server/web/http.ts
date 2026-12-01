@@ -11,6 +11,7 @@ import type { ServiceContext } from '../../src/main/services/context'
 import type { AuthService, AuthUser } from './auth'
 import type { EventHub } from './events'
 import type { RuntimeManager } from './runtime'
+import type { BackendsDescription, RateLimiter } from './persistence'
 import { generateVerdict, generateWeekly, generateAsk, generateDaily } from './ai'
 import { applyDailyTraits, buildSignals, bumpTraits, defaultAiMeta, isPersonaKey, ruleDaily } from './persona'
 import type { AiPersonaMeta, PersonaTraits } from '@shared/types/models'
@@ -44,6 +45,9 @@ export interface ServerDeps {
     runtime: RuntimeManager
     events: EventHub
     platform: ChannelPlatformOps
+    rateLimiter: RateLimiter
+    backends: BackendsDescription
+    db: 'ok' | 'degraded'
     webDistDir: string
     startedAt: number
 }
@@ -54,22 +58,6 @@ class HttpError extends Error {
     }
 }
 
-class IpRateLimiter {
-    private readonly buckets = new Map<string, { count: number; resetAt: number }>()
-
-    constructor(private readonly limit: number, private readonly windowMs: number) { }
-
-    hit(key: string): boolean {
-        const now = Date.now()
-        let bucket = this.buckets.get(key)
-        if (!bucket || bucket.resetAt <= now) {
-            bucket = { count: 0, resetAt: now + this.windowMs }
-            this.buckets.set(key, bucket)
-        }
-        bucket.count += 1
-        return bucket.count <= this.limit
-    }
-}
 
 function setBaseHeaders(res: ServerResponse): void {
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -156,19 +144,6 @@ function safeJoin(root: string, requestPath: string): string | null {
 }
 
 export function createHttpServer(deps: ServerDeps): Server {
-    const rateLimiter = new IpRateLimiter(10, 60_000)
-    const aiBuckets = new Map<string, { count: number; resetAt: number }>()
-
-    function aiAllowed(uid: string): boolean {
-        const now = Date.now()
-        let bucket = aiBuckets.get(uid)
-        if (!bucket || bucket.resetAt <= now) {
-            bucket = { count: 0, resetAt: now + 60_000 }
-            aiBuckets.set(uid, bucket)
-        }
-        bucket.count += 1
-        return bucket.count <= 6
-    }
     const handlersCache = new Map<string, Record<InvokeChannel, ChannelHandler>>()
 
     function handlersFor(uid: string, ctx: ServiceContext): Record<InvokeChannel, ChannelHandler> {
@@ -180,12 +155,12 @@ export function createHttpServer(deps: ServerDeps): Server {
         return handlers
     }
 
-    function currentUser(req: IncomingMessage): AuthUser | null {
+    async function currentUser(req: IncomingMessage): Promise<AuthUser | null> {
         return deps.auth.sessionOf(readCookie(req.headers.cookie, COOKIE_NAME))
     }
 
     async function handleRegister(req: IncomingMessage, res: ServerResponse): Promise<void> {
-        if (!rateLimiter.hit(clientIp(req))) {
+        if (!(await deps.rateLimiter.hit('ip', clientIp(req), 10, 60_000))) {
             sendJson(res, 429, failBody('E_RATE_LIMITED', '请求过于频繁，请稍后再试'))
             return
         }
@@ -195,13 +170,13 @@ export function createHttpServer(deps: ServerDeps): Server {
             sendJson(res, statusFor(outcome.code), failBody(outcome.code, outcome.message))
             return
         }
-        const session = deps.auth.issueSession(outcome.user.uid)
+        const session = await deps.auth.issueSession(outcome.user.uid)
         res.setHeader('Set-Cookie', `${COOKIE_NAME}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${COOKIE_MAX_AGE}`)
         sendJson(res, 200, { ok: true, data: { user: outcome.user } })
     }
 
     async function handleLogin(req: IncomingMessage, res: ServerResponse): Promise<void> {
-        if (!rateLimiter.hit(clientIp(req))) {
+        if (!(await deps.rateLimiter.hit('ip', clientIp(req), 10, 60_000))) {
             sendJson(res, 429, failBody('E_RATE_LIMITED', '请求过于频繁，请稍后再试'))
             return
         }
@@ -216,13 +191,13 @@ export function createHttpServer(deps: ServerDeps): Server {
     }
 
     async function handleLogout(req: IncomingMessage, res: ServerResponse): Promise<void> {
-        deps.auth.logout(readCookie(req.headers.cookie, COOKIE_NAME))
+        await deps.auth.logout(readCookie(req.headers.cookie, COOKIE_NAME))
         res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`)
         sendJson(res, 200, { ok: true, data: {} })
     }
 
     async function handleMe(req: IncomingMessage, res: ServerResponse): Promise<void> {
-        const user = currentUser(req)
+        const user = await currentUser(req)
         if (!user) {
             sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
             return
@@ -231,7 +206,7 @@ export function createHttpServer(deps: ServerDeps): Server {
     }
 
     async function handleInvoke(req: IncomingMessage, res: ServerResponse): Promise<void> {
-        const user = currentUser(req)
+        const user = await currentUser(req)
         if (!user) {
             sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
             return
@@ -258,7 +233,7 @@ export function createHttpServer(deps: ServerDeps): Server {
     }
 
     async function handleEvents(req: IncomingMessage, res: ServerResponse): Promise<void> {
-        const user = currentUser(req)
+        const user = await currentUser(req)
         if (!user) {
             sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
             return
@@ -335,7 +310,7 @@ export function createHttpServer(deps: ServerDeps): Server {
 
 
     async function aiPrep(req: IncomingMessage, res: ServerResponse): Promise<{ uid: string; rt: Awaited<ReturnType<RuntimeManager['getRuntime']>>; handlers: Record<InvokeChannel, ChannelHandler> } | null> {
-        const user = currentUser(req)
+        const user = await currentUser(req)
         if (!user) {
             sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
             return null
@@ -345,7 +320,7 @@ export function createHttpServer(deps: ServerDeps): Server {
             sendJson(res, 413, failBody('E_VALIDATION', '请求体过大'))
             return null
         }
-        if (!aiAllowed(user.uid)) {
+        if (!(await deps.rateLimiter.hit('ai', user.uid, 6, 60_000))) {
             sendJson(res, 429, failBody('E_RATE_LIMITED', '请求太频繁，请稍后再试'))
             return null
         }
@@ -384,7 +359,7 @@ export function createHttpServer(deps: ServerDeps): Server {
     }
 
     async function userPrep(req: IncomingMessage, res: ServerResponse): Promise<{ rt: UserRuntime } | null> {
-        const user = currentUser(req)
+        const user = await currentUser(req)
         if (!user) {
             sendJson(res, 401, failBody('E_UNAUTHORIZED', '请先登录'))
             return null
@@ -553,7 +528,9 @@ export function createHttpServer(deps: ServerDeps): Server {
         if (method === 'GET' && pathname === '/healthz') {
             sendJson(res, 200, {
                 status: 'ok',
-                users: deps.auth.userCount(),
+                users: await deps.auth.userCount(),
+                backends: deps.backends,
+                db: deps.db,
                 uptimeSec: Math.floor((Date.now() - deps.startedAt) / 1000)
             })
             return

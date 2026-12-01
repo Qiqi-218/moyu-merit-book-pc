@@ -66,7 +66,7 @@ export class RuntimeManager {
         const ctx = new ServiceContext(store, backup, this.config.appVersion, this.config.buildTime, emit, this.config.clock)
         ctx.unlocked = true
         // 强制对齐稳定身份：同一账号在任意浏览器上 deviceId 与修行号保持不变
-        const user = this.auth.getUser(uid)
+        const user = await this.auth.getUser(uid)
         const desiredDeviceId = `web-${uid}`
         const desiredFriendCode = user?.friendCode ?? ''
         const settings = ctx.doc.settings

@@ -1,6 +1,6 @@
-import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
+import type { InviteStore, SessionStore, UserStore } from './persistence'
+import { generateFriendCode, generateInviteCode } from './persistence'
 
 export interface StoredUser {
     uid: string
@@ -23,11 +23,6 @@ export interface AuthUser {
     friendCode: string
 }
 
-interface SessionInfo {
-    uid: string
-    expiresAt: number
-}
-
 export type AuthFailCode = 'E_VALIDATION' | 'E_CONFLICT' | 'E_FORBIDDEN' | 'E_UNAUTHORIZED'
 
 export type RegisterOutcome = { ok: true; user: AuthUser } | { ok: false; code: AuthFailCode; message: string }
@@ -36,11 +31,13 @@ export type LoginOutcome =
     | { ok: true; user: AuthUser; token: string; expiresAt: number }
     | { ok: false; code: AuthFailCode; message: string }
 
+export interface AuthStores {
+    userStore: UserStore
+    inviteStore: InviteStore
+    sessionStore: SessionStore
+}
+
 const USERNAME_RE = /^[A-Za-z0-9_\u4e00-\u9fa5]+$/
-const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-// 修行号字符集：去掉易混淆的 0/O/1/I
-const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const FRIEND_CODE_LENGTH = 6
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_INVITE_USES = 5
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
@@ -72,111 +69,55 @@ function validatePassword(password: string): string | null {
     return null
 }
 
-function generateInviteCode(): string {
-    const bytes = randomBytes(8)
-    let code = ''
-    for (let i = 0; i < 8; i += 1) {
-        code += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length]
-    }
-    return code
-}
-
-// 生成唯一修行号：密码学随机取字符，冲突则重试
-function generateFriendCode(existing: Set<string>): string {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-        let code = ''
-        for (let i = 0; i < FRIEND_CODE_LENGTH; i += 1) {
-            code += FRIEND_CODE_ALPHABET[randomInt(0, FRIEND_CODE_ALPHABET.length)]
-        }
-        if (!existing.has(code)) return code
-    }
-    let fallback = ''
-    for (let i = 0; i < FRIEND_CODE_LENGTH; i += 1) {
-        fallback += FRIEND_CODE_ALPHABET[randomInt(0, FRIEND_CODE_ALPHABET.length)]
-    }
-    return fallback
-}
-
-async function writeJsonAtomic(path: string, data: unknown): Promise<void> {
-    await mkdir(dirname(path), { recursive: true })
-    const tmp = `${path}.${process.pid}.${Date.now()}.tmp`
-    await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8')
-    await rename(tmp, path)
-}
-
-async function readJsonArray<T>(path: string): Promise<T[]> {
-    try {
-        const text = await readFile(path, 'utf8')
-        const parsed: unknown = JSON.parse(text)
-        return Array.isArray(parsed) ? (parsed as T[]) : []
-    } catch {
-        return []
-    }
+function toAuthUser(user: StoredUser): AuthUser {
+    return { uid: user.uid, username: user.username, friendCode: user.friendCode }
 }
 
 export class AuthService {
-    private users: StoredUser[] = []
-    private invites: InviteRecord[] = []
-    private readonly sessions = new Map<string, SessionInfo>()
     private queue: Promise<unknown> = Promise.resolve()
-    private initialized = false
 
     constructor(
-        private readonly dataDir: string,
-        private readonly inviteCodes: string[]
+        private readonly inviteCodes: string[],
+        private readonly stores: AuthStores
     ) { }
-
-    get usersFile(): string {
-        return join(this.dataDir, 'users.json')
-    }
-
-    get invitesFile(): string {
-        return join(this.dataDir, 'invites.json')
-    }
 
     private runExclusive<T>(fn: () => Promise<T>): Promise<T> {
         const result = this.queue.then(() => fn())
-        this.queue = result.then(() => undefined, () => undefined)
+        this.queue = result.then(
+            () => undefined,
+            () => undefined
+        )
         return result
     }
 
     async init(): Promise<{ generatedInvite?: string }> {
-        if (this.initialized) return {}
-        await mkdir(this.dataDir, { recursive: true })
-        const users = await readJsonArray<StoredUser>(this.usersFile)
-        this.users = users.filter((item) => item && typeof item.uid === 'string' && typeof item.username === 'string' && typeof item.salt === 'string' && typeof item.hash === 'string')
-        // 旧用户缺少修行号时补生成并原子写回
-        const usedCodes = new Set(this.users.map((item) => item.friendCode).filter((code): code is string => typeof code === 'string' && code.length > 0))
-        let usersChanged = false
-        for (const user of this.users) {
+        await this.stores.userStore.init()
+        await this.stores.inviteStore.init()
+
+        // 旧用户缺少修行号时补生成
+        const users = await this.stores.userStore.list()
+        const usedCodes = new Set(users.map((item) => item.friendCode).filter((code): code is string => typeof code === 'string' && code.length > 0))
+        for (const user of users) {
             if (!user.friendCode) {
-                user.friendCode = generateFriendCode(usedCodes)
-                usedCodes.add(user.friendCode)
-                usersChanged = true
+                const code = generateFriendCode(usedCodes)
+                usedCodes.add(code)
+                await this.stores.userStore.updateFriendCode(user.uid, code)
             }
         }
-        if (usersChanged) await writeJsonAtomic(this.usersFile, this.users)
-        const invites = await readJsonArray<InviteRecord>(this.invitesFile)
-        this.invites = invites
-            .filter((item) => item && typeof item.code === 'string' && Array.isArray(item.usedBy))
-            .map((item) => ({ code: item.code, createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(), usedBy: item.usedBy.filter((uid) => typeof uid === 'string') }))
-        this.initialized = true
+
         const configured = this.inviteCodes.map((code) => code.trim().toUpperCase()).filter((code) => code.length > 0)
+        const invites = await this.stores.inviteStore.list()
         if (configured.length > 0) {
-            let changed = false
             for (const code of configured) {
-                if (!this.invites.some((item) => item.code === code)) {
-                    this.invites.push({ code, createdAt: new Date().toISOString(), usedBy: [] })
-                    changed = true
+                if (!invites.some((item) => item.code === code)) {
+                    await this.stores.inviteStore.insert({ code, createdAt: new Date().toISOString(), usedBy: [] })
                 }
             }
-            if (changed) await writeJsonAtomic(this.invitesFile, this.invites)
             return {}
         }
-        if (this.invites.length === 0) {
+        if (invites.length === 0) {
             const code = generateInviteCode()
-            this.invites.push({ code, createdAt: new Date().toISOString(), usedBy: [] })
-            await writeJsonAtomic(this.invitesFile, this.invites)
+            await this.stores.inviteStore.insert({ code, createdAt: new Date().toISOString(), usedBy: [] })
             return { generatedInvite: code }
         }
         return {}
@@ -186,7 +127,7 @@ export class AuthService {
         return this.runExclusive(async () => {
             const code = String(inviteCode ?? '').trim().toUpperCase()
             if (!code) return { ok: false, code: 'E_VALIDATION', message: '请输入邀请码' }
-            const invite = this.invites.find((item) => item.code === code)
+            const invite = await this.stores.inviteStore.find(code)
             if (!invite) return { ok: false, code: 'E_FORBIDDEN', message: '邀请码无效' }
             if (invite.usedBy.length >= MAX_INVITE_USES) return { ok: false, code: 'E_FORBIDDEN', message: '该邀请码可用名额已用完' }
             const name = String(username ?? '').trim()
@@ -195,26 +136,25 @@ export class AuthService {
             if (nameError) return { ok: false, code: 'E_VALIDATION', message: nameError }
             const pwdError = validatePassword(pwd)
             if (pwdError) return { ok: false, code: 'E_VALIDATION', message: pwdError }
-            if (this.users.some((item) => item.username.toLowerCase() === name.toLowerCase())) {
+            if (await this.stores.userStore.findByUsername(name)) {
                 return { ok: false, code: 'E_CONFLICT', message: '用户名已被占用' }
             }
             const uid = randomUUID()
             const salt = randomBytes(16).toString('hex')
             const hash = hashPassword(pwd, salt)
-            const friendCode = generateFriendCode(new Set(this.users.map((item) => item.friendCode).filter((code) => typeof code === 'string' && code.length > 0)))
+            const users = await this.stores.userStore.list()
+            const friendCode = generateFriendCode(new Set(users.map((item) => item.friendCode).filter((value) => typeof value === 'string' && value.length > 0)))
             const user: StoredUser = { uid, username: name, salt, hash, friendCode, createdAt: new Date().toISOString() }
-            this.users.push(user)
-            invite.usedBy.push(uid)
-            await writeJsonAtomic(this.usersFile, this.users)
-            await writeJsonAtomic(this.invitesFile, this.invites)
+            await this.stores.userStore.create(user)
+            await this.stores.inviteStore.updateUsedBy(code, [...invite.usedBy, uid])
             return { ok: true, user: { uid, username: name, friendCode } }
         })
     }
 
-    issueSession(uid: string): { token: string; expiresAt: number } {
+    async issueSession(uid: string): Promise<{ token: string; expiresAt: number }> {
         const token = randomBytes(32).toString('hex')
         const expiresAt = Date.now() + SESSION_TTL_MS
-        this.sessions.set(token, { uid, expiresAt })
+        await this.stores.sessionStore.set(token, uid, Math.floor(SESSION_TTL_MS / 1000))
         return { token, expiresAt }
     }
 
@@ -222,41 +162,36 @@ export class AuthService {
         return this.runExclusive(async () => {
             const name = String(username ?? '').trim()
             const pwd = String(password ?? '')
-            const user = this.users.find((item) => item.username.toLowerCase() === name.toLowerCase())
+            const user = await this.stores.userStore.findByUsername(name)
             if (!user) return { ok: false, code: 'E_UNAUTHORIZED', message: '用户名或密码不正确' }
             if (!verifyPassword(pwd, user.salt, user.hash)) return { ok: false, code: 'E_UNAUTHORIZED', message: '用户名或密码不正确' }
-            const session = this.issueSession(user.uid)
-            return { ok: true, user: { uid: user.uid, username: user.username, friendCode: user.friendCode }, token: session.token, expiresAt: session.expiresAt }
+            const session = await this.issueSession(user.uid)
+            return { ok: true, user: toAuthUser(user), token: session.token, expiresAt: session.expiresAt }
         })
     }
 
-    logout(token: string | null): void {
-        if (token) this.sessions.delete(token)
+    async logout(token: string | null): Promise<void> {
+        if (token) await this.stores.sessionStore.del(token)
     }
 
-    sessionOf(token: string | null): AuthUser | null {
+    async sessionOf(token: string | null): Promise<AuthUser | null> {
         if (!token) return null
-        const session = this.sessions.get(token)
-        if (!session) return null
-        if (session.expiresAt <= Date.now()) {
-            this.sessions.delete(token)
-            return null
-        }
-        const user = this.users.find((item) => item.uid === session.uid)
+        const uid = await this.stores.sessionStore.get(token)
+        if (!uid) return null
+        const user = await this.stores.userStore.findById(uid)
         if (!user) {
-            this.sessions.delete(token)
+            await this.stores.sessionStore.del(token)
             return null
         }
-        return { uid: user.uid, username: user.username, friendCode: user.friendCode }
+        return toAuthUser(user)
     }
 
-    getUser(uid: string): AuthUser | null {
-        const user = this.users.find((item) => item.uid === uid)
-        if (!user) return null
-        return { uid: user.uid, username: user.username, friendCode: user.friendCode }
+    async getUser(uid: string): Promise<AuthUser | null> {
+        const user = await this.stores.userStore.findById(uid)
+        return user ? toAuthUser(user) : null
     }
 
-    userCount(): number {
-        return this.users.length
+    async userCount(): Promise<number> {
+        return this.stores.userStore.count()
     }
 }
