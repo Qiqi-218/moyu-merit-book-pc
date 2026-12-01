@@ -42,6 +42,16 @@
 - 默认离线、零网络请求；数据位于系统用户目录的 `data/moyu.json`，可导出 JSON 备份。
 - 2.0 起不再新增功能，协议与网页版保持兼容。
 
+## 界面预览
+
+| 修身 | 修行房 | 灵台 |
+| --- | --- | --- |
+| ![](docs/screenshots/home.png) | ![](docs/screenshots/room.png) | ![](docs/screenshots/spirit.png) |
+
+| 番茄钟 | 情绪 | 登录 |
+| --- | --- | --- |
+| ![](docs/screenshots/timer.png) | ![](docs/screenshots/mood.png) | ![](docs/screenshots/login.png) |
+
 ## 四、快速开始
 
 ### 使用网页版

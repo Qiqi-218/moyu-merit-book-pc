@@ -15,6 +15,19 @@
 - 桌面版保持离线，AI 入口仅在网页版显示。
 - 新增 `docs/AI.md` 与四张 Demo 截图 `docs/screenshots/ai-*.png`。
 
+### AI 性格系统
+
+- 6 维性格（温柔/佛系/傲娇/可爱/清冷/幽默），按情绪记录、专注分钟、时段、完成率每日演化并归一化。
+- 每日寄语每天最多调用一次并缓存；上下文只传标签、频次、时段，不传标题与正文。
+- 首页今日寄语、灵台性格倾向、设置口吻选择。
+
+### 华为云基础设施
+
+- 接入 RDS for MySQL：账号与邀请码；接入 DCS Redis：会话与限流。
+- 未配置或连接失败自动回退 JSON/内存，`/healthz` 暴露 `backends` 与 `db` 状态。
+- 新增迁移脚本 `server/web/scripts/migrate-to-rds.mjs` 与 `docs/RDS-REDIS.md`。
+- 已实测：5 个账号 + 1 个邀请码迁移至 RDS，重启服务后会话保持。
+
 ### 文档
 
 - README 增加 AI 能力小节与截图；`server/web/README.md` 补充环境变量。
