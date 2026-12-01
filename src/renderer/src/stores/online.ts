@@ -184,6 +184,8 @@ export const useOnlineStore = defineStore('online', {
             if (!result.ok) return result.error.message
             // 不再用返回值覆盖本地好友列表（该返回值仅为请求已发送的快照）
             await this.loadFriendRequests()
+            // 兜底：抵消 friendRequests() 同步返回旧缓存的时序，300ms 后再拉一次
+            window.setTimeout(() => void this.loadFriendRequests(), 300)
             return null
         },
         async acceptFriend(fromDeviceId: string): Promise<string | null> {

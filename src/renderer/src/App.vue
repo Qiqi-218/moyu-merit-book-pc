@@ -177,7 +177,7 @@ onMounted(async () => {
       void online.loadFriendRequests()
     }),
     window.moyu.on.onlineFriendRequestsChanged((list) => {
-      online.hydrateFriendRequests(list.requests)
+      online.hydrateFriendRequests(list?.requests ?? [])
     }),
     window.moyu.on.onlineFriendInvite((invite) => {
       online.setInvite(invite)
@@ -193,7 +193,7 @@ onMounted(async () => {
       ui.pushToast('你已被移出房间', '房主移出了本房间')
     }),
     window.moyu.on.onlineHostChanged((payload) => {
-      online.setHost(payload.hostDeviceId)
+      if (payload) online.setHost(payload.hostDeviceId)
     }),
     window.moyu.on.onlineFocusState((focusState) => {
       online.hydrateFocus(focusState)

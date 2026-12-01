@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import PageHeader from '@/components/layout/PageHeader.vue'
 import SectionCard from '@/components/common/SectionCard.vue'
 import AppButton from '@/components/common/AppButton.vue'
@@ -29,6 +29,31 @@ const dissolveOpen = ref(false)
 const friendListRef = ref<HTMLElement | null>(null)
 
 const connected = computed(() => online.connected)
+
+// 兜底轮询：SSE 未能及时更新时，每 3 秒补拉好友与申请（异常静默）
+let pollTimer: number | null = null
+function startFriendPolling(): void {
+    if (pollTimer !== null) return
+    pollTimer = window.setInterval(() => {
+        if (!online.connected) return
+        void online.loadFriendRequests()
+        void online.loadFriends()
+    }, 3000)
+}
+function stopFriendPolling(): void {
+    if (pollTimer !== null) {
+        window.clearInterval(pollTimer)
+        pollTimer = null
+    }
+}
+watch(connected, (value) => {
+    if (value) startFriendPolling()
+    else stopFriendPolling()
+})
+
+onUnmounted(() => {
+    stopFriendPolling()
+})
 const inRoom = computed(() => online.inRoom)
 const isHost = computed(() => online.isHost)
 const members = computed(() => online.members)
