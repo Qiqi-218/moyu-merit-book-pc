@@ -227,7 +227,7 @@ onMounted(async () => {
               <TextInput v-model="askInput" placeholder="提一个问题（1–200 字）" :maxlength="200" />
               <AppButton :loading="ai.loading === 'ask'" @click="submitAsk">问</AppButton>
             </div>
-            <p v-if="ai.error" class="ask-hint">AI 暂时没有回应</p>
+            <p v-if="ai.error" class="ask-hint">{{ ai.error }}</p>
             <ul v-if="ai.askHistory.length" class="ask-history">
               <li v-for="(item, index) in ai.askHistory" :key="index">
                 <b>{{ item.question }}</b>

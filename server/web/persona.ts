@@ -32,37 +32,76 @@ export function defaultAiMeta(): AiPersonaMeta {
     return { persona: 'empathy', traits: defaultTraits(), daily: null }
 }
 
-function roundTraits(traits: PersonaTraits): PersonaTraits {
+const TRAIT_MIN = 0.05
+const TRAIT_MAX = 0.45
+const TRAIT_EPS = 1e-10
+
+function round4(value: number): number {
+    return Math.round(value * 10000) / 10000
+}
+
+// 归一化：先按原始权重归一化，再迭代“裁剪到 [0.05,0.45] + 重新归一化”直至收敛，
+// 保证每项都在 [0.05,0.45] 且总和≈1；最后四舍五入到 4 位，并把与 1 的微小余量
+// 只分配给仍有空间的项（优先当前最大项，且不越过上下限）。
+export function normalizeTraits(input: Partial<PersonaTraits>): PersonaTraits {
+    const values = {} as PersonaTraits
+    let positive = 0
+    for (const key of PERSONA_KEYS) {
+        const raw = Number(input[key])
+        const weight = Number.isFinite(raw) && raw > 0 ? raw : 0
+        values[key] = weight
+        positive += weight
+    }
+    // 全部为 0 / 非法 → 均分
+    if (positive <= 0) return defaultTraits()
+
+    for (let iter = 0; iter < 500; iter += 1) {
+        let sum = 0
+        for (const key of PERSONA_KEYS) sum += values[key]
+        if (sum <= 0) return defaultTraits()
+        let maxDelta = 0
+        const next = {} as PersonaTraits
+        for (const key of PERSONA_KEYS) {
+            const normalized = values[key] / sum
+            const clamped = Math.min(TRAIT_MAX, Math.max(TRAIT_MIN, normalized))
+            next[key] = clamped
+            maxDelta = Math.max(maxDelta, Math.abs(clamped - values[key]))
+        }
+        for (const key of PERSONA_KEYS) values[key] = next[key]
+        if (maxDelta < TRAIT_EPS) break
+    }
+
     const rounded = {} as PersonaTraits
     let sum = 0
     for (const key of PERSONA_KEYS) {
-        const value = Math.round(traits[key] * 10000) / 10000
+        const value = Math.min(TRAIT_MAX, Math.max(TRAIT_MIN, round4(values[key])))
         rounded[key] = value
         sum += value
     }
-    const diff = Math.round((1 - sum) * 10000) / 10000
-    if (diff !== 0) {
-        let maxKey: PersonaKey = PERSONA_KEYS[0]
-        for (const key of PERSONA_KEYS) if (rounded[key] > rounded[maxKey]) maxKey = key
-        rounded[maxKey] = Math.round((rounded[maxKey] + diff) * 10000) / 10000
+    let diff = round4(1 - round4(sum))
+    let guard = 0
+    while (Math.abs(diff) > 1e-9 && guard < 100) {
+        guard += 1
+        let target: PersonaKey | null = null
+        if (diff > 0) {
+            for (const key of PERSONA_KEYS) {
+                if (rounded[key] < TRAIT_MAX - 1e-9 && (target === null || rounded[key] > rounded[target])) target = key
+            }
+            if (target === null) break
+            const step = Math.min(diff, TRAIT_MAX - rounded[target], 0.0001)
+            rounded[target] = round4(rounded[target] + step)
+            diff = round4(diff - step)
+        } else {
+            for (const key of PERSONA_KEYS) {
+                if (rounded[key] > TRAIT_MIN + 1e-9 && (target === null || rounded[key] > rounded[target])) target = key
+            }
+            if (target === null) break
+            const step = Math.min(-diff, rounded[target] - TRAIT_MIN, 0.0001)
+            rounded[target] = round4(rounded[target] - step)
+            diff = round4(diff + step)
+        }
     }
     return rounded
-}
-
-// 先按单项上下限裁剪，再归一化到总和 1
-export function normalizeTraits(input: Partial<PersonaTraits>): PersonaTraits {
-    const scaled = {} as PersonaTraits
-    let sum = 0
-    for (const key of PERSONA_KEYS) {
-        const raw = input[key] ?? 0
-        const value = Math.min(0.45, Math.max(0.05, Number.isFinite(raw) ? raw : 0))
-        scaled[key] = value
-        sum += value
-    }
-    if (sum <= 0) return defaultTraits()
-    const normalized = {} as PersonaTraits
-    for (const key of PERSONA_KEYS) normalized[key] = scaled[key] / sum
-    return roundTraits(normalized)
 }
 
 // 设置口吻：该维度 +0.3 后归一化

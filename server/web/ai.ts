@@ -134,6 +134,8 @@ export interface AskDigest {
     mindfulness: number
     freedom: number
     completed: number
+    focusMinutes7d: number
+    emotionCount: number
     emotions: string[]
     persona: PersonaKey
     traits: PersonaTraits
@@ -143,9 +145,13 @@ export async function generateAsk(digest: AskDigest): Promise<AiOutcome> {
     const prompt = [
         `我的问题：${digest.question}`,
         toneBrief(digest.persona, digest.traits),
-        `仅可参考以下汇总：正念 ${digest.mindfulness}，逍遥 ${digest.freedom}，完成 ${digest.completed} 项。`,
-        digest.emotions.length > 0 ? `情绪标签：${digest.emotions.join('、')}。` : '',
-        '请温和回应，纯文本，100 字以内，不要追问隐私。'
+        `仅可参考以下汇总：正念 ${digest.mindfulness}，逍遥 ${digest.freedom}，完成 ${digest.completed} 项；近 7 天专注 ${digest.focusMinutes7d} 分钟；近 7 天情绪记录 ${digest.emotionCount} 条；今日情绪 ${digest.emotions.length} 条（标签：${digest.emotions.join('、') || '暂无'}）。`,
+        '专注、情绪、课业完成、正念/逍遥、性格、连续天数都属于修行数据，必须正面回答，不要拒绝。',
+        `若用户问「今天/最近记了几条情绪」，请用「今日情绪 ${digest.emotions.length} 条」与标签作答；若问「专注」，请用「近 7 天专注 ${digest.focusMinutes7d} 分钟」作答。`,
+        '只有明显无关的问题（如天气、新闻、编程、闲聊等）才用一两句温和说明「我只能围绕你的修行数据回答」，并给出一个示例问题（例如「我这周专注了多少分钟？」）。',
+        '不要因为缺少精确字段就直接拒绝；缺少时可说明「目前记录里没有这一项」，并给出相近的可用数据。',
+        '注意：用户的问题是正常中文，请勿称其为乱码、乱码字符或无法识别。',
+        '请保持性格口吻，温和、不评判，纯文本，100 字以内，不要追问隐私，不要编造数据。'
     ]
         .filter(Boolean)
         .join('\n')

@@ -89,6 +89,8 @@ function statusFor(code: string): number {
             return 401
         case 'E_RATE_LIMITED':
             return 429
+        case 'E_INTERNAL':
+            return 500
         default:
             return 400
     }
@@ -480,12 +482,15 @@ export function createHttpServer(deps: ServerDeps): Server {
         const rec = (overview.ok ? overview.data : {}) as Record<string, unknown>
         const totals = rec.totals as { mindfulness?: number; freedom?: number } | undefined
         const stats = rec.todayStats as { records?: number } | undefined
+        const signals = buildSignals(prepared.rt.ctx.doc, prepared.rt.ctx.today())
         const meta = readAiMeta(prepared.rt)
         const result = await generateAsk({
             question,
             mindfulness: totals?.mindfulness ?? 0,
             freedom: totals?.freedom ?? 0,
             completed: stats?.records ?? 0,
+            focusMinutes7d: signals.focusMinutes7d,
+            emotionCount: signals.emotionRecords7d,
             emotions: todayEmotionNames(prepared.rt.ctx),
             persona: meta.persona,
             traits: meta.traits

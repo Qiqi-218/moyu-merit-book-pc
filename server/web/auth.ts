@@ -23,7 +23,7 @@ export interface AuthUser {
     friendCode: string
 }
 
-export type AuthFailCode = 'E_VALIDATION' | 'E_CONFLICT' | 'E_FORBIDDEN' | 'E_UNAUTHORIZED'
+export type AuthFailCode = 'E_VALIDATION' | 'E_CONFLICT' | 'E_FORBIDDEN' | 'E_UNAUTHORIZED' | 'E_INTERNAL'
 
 export type RegisterOutcome = { ok: true; user: AuthUser } | { ok: false; code: AuthFailCode; message: string }
 
@@ -71,6 +71,17 @@ function validatePassword(password: string): string | null {
 
 function toAuthUser(user: StoredUser): AuthUser {
     return { uid: user.uid, username: user.username, friendCode: user.friendCode }
+}
+
+// 判定数据库唯一键冲突类型：用户名 / 好友码 / 其他（如主键）。仅识别 mysql2 的 ER_DUP_ENTRY。
+function duplicateKeyOf(error: unknown): 'username' | 'friend_code' | 'other' | null {
+    if (!error || typeof error !== 'object') return null
+    const code = (error as { code?: unknown }).code
+    if (code !== 'ER_DUP_ENTRY') return null
+    const message = String((error as { message?: unknown }).message ?? '').toLowerCase()
+    if (message.includes('username')) return 'username'
+    if (message.includes('friend_code')) return 'friend_code'
+    return 'other'
 }
 
 export class AuthService {
@@ -142,12 +153,32 @@ export class AuthService {
             const uid = randomUUID()
             const salt = randomBytes(16).toString('hex')
             const hash = hashPassword(pwd, salt)
-            const users = await this.stores.userStore.list()
-            const friendCode = generateFriendCode(new Set(users.map((item) => item.friendCode).filter((value) => typeof value === 'string' && value.length > 0)))
-            const user: StoredUser = { uid, username: name, salt, hash, friendCode, createdAt: new Date().toISOString() }
-            await this.stores.userStore.create(user)
+            let created: StoredUser | null = null
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+                const users = await this.stores.userStore.list()
+                const friendCode = generateFriendCode(new Set(users.map((item) => item.friendCode).filter((value) => typeof value === 'string' && value.length > 0)))
+                const candidate: StoredUser = { uid, username: name, salt, hash, friendCode, createdAt: new Date().toISOString() }
+                try {
+                    await this.stores.userStore.create(candidate)
+                    created = candidate
+                    break
+                } catch (error) {
+                    const key = duplicateKeyOf(error)
+                    if (key === 'username') {
+                        return { ok: false, code: 'E_CONFLICT', message: '用户名已被占用' }
+                    }
+                    if (key === 'friend_code' || key === 'other') {
+                        // 好友码（或其它唯一键）冲突：重新生成后再试
+                        continue
+                    }
+                    return { ok: false, code: 'E_INTERNAL', message: '注册暂时没有完成，请稍后再试' }
+                }
+            }
+            if (!created) {
+                return { ok: false, code: 'E_INTERNAL', message: '修行号分配繁忙，请稍后再试' }
+            }
             await this.stores.inviteStore.updateUsedBy(code, [...invite.usedBy, uid])
-            return { ok: true, user: { uid, username: name, friendCode } }
+            return { ok: true, user: { uid, username: name, friendCode: created.friendCode } }
         })
     }
 

@@ -9,7 +9,7 @@ export default defineConfig({
         }
     },
     test: {
-        include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+        include: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'server/**/*.test.ts'],
         environment: 'node',
         environmentMatchGlobs: [['src/renderer/**', 'happy-dom']],
         globals: false,
