@@ -40,7 +40,17 @@ export const useEventsStore = defineStore('events', {
             if (patch) Object.assign(this.query, patch)
             this.loading = true
             try {
-                const result = await call(window.moyu.events.list(this.query), true)
+                const q = this.query
+                const query = {
+                    kind: q.kind,
+                    sort: q.sort,
+                    keyword: q.keyword,
+                    page: q.page,
+                    pageSize: q.pageSize,
+                    ...(q.status === undefined ? {} : { status: q.status }),
+                    ...(q.tagId === undefined ? {} : { tagId: q.tagId })
+                }
+                const result = await call(window.moyu.events.list(query), true)
                 if (result) {
                     this.items = result.items
                     this.total = result.total
