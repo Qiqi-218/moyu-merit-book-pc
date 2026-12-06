@@ -14,7 +14,9 @@
 - AI：华为云 MaaS 大模型的判词、周报、问道，以及 6 维性格系统
 - 云服务：华为云 ECS 部署，账号/邀请码走 RDS，会话/限流走 Redis
 
-当前版本：`2.2.1`。
+当前版本：`2.2.3`。
+
+> 2.2.2 修复桌面端事项列表为空；2.2.3 修复手记 `tagIds` 同类问题。请使用 **2.2.3** 安装包。
 
 ---
 
@@ -237,7 +239,7 @@ WEB_PORT=3000
 WEB_HOST=0.0.0.0
 WEB_DATA_DIR=/opt/moyu-web/data
 WEB_RULES_PATH=/opt/moyu-web/resources/rules/default-rules.json
-WEB_APP_VERSION=2.2.1
+WEB_APP_VERSION=2.2.3
 WEB_INVITE_CODES=CHANGE_ME
 WEB_DEFAULT_RELAY_URL=ws://<公网IP>:8080
 NODE_ENV=production
