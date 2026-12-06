@@ -2,6 +2,17 @@
 
 本项目采用语义化版本。2.0 起以网页版为主，桌面版保留但不再新增功能。
 
+## [2.2.3] - 2026-12-06
+
+### 修复
+
+- 桌面端写手记可能因 `tagIds`（Vue reactive 数组）无法通过 contextBridge 克隆而保存失败；改为先展开成普通数组再调用 IPC。
+- `call` 捕获异常时输出 `[ipc-call]` 日志，避免同类错误被静默吞掉。
+
+### 排查
+
+- 全量扫描 144 处 IPC 调用：仅 `events.query` 与 `diary.tagIds` 两处传 reactive 对象，均已修复；`timer`、`records`、`settings`、`profile`、`online` 的参数均为字面量或已展开，无同类问题。
+
 ## [2.2.2] - 2026-12-06
 
 ### 修复

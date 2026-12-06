@@ -79,7 +79,7 @@ async function saveDraft(): Promise<void> {
   if (!hydrated) return
   const payload = {
     content: content.value,
-    tagIds: tagIds.value,
+    tagIds: [...tagIds.value],
     intensity: intensity.value,
     businessDate: businessDate.value,
     savedAt: new Date().toISOString()
@@ -103,7 +103,7 @@ async function save(): Promise<void> {
     const input = {
       businessDate: businessDate.value,
       content: content.value.trim(),
-      tagIds: tagIds.value,
+      tagIds: [...tagIds.value],
       intensity: intensity.value
     }
     const result = editing.value ? await window.moyu.diary.update(id.value, input) : await window.moyu.diary.create(input)
