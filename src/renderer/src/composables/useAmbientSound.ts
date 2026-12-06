@@ -13,7 +13,7 @@ export const AMBIENT_LABELS: Record<AmbientKind, string> = {
 
 export function useAmbientSound() {
     const kind = ref<AmbientKind>('off')
-    const volume = ref(0.35)
+    const volume = ref(0.45)
 
     let audio: AudioContext | null = null
     let source: AudioBufferSourceNode | null = null
@@ -23,7 +23,11 @@ export function useAmbientSound() {
     let lfoGain: GainNode | null = null
 
     function ensureContext(): AudioContext {
-        if (!audio) audio = new AudioContext()
+        if (!audio) {
+            const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+            if (!Ctor) throw new Error('当前环境不支持 AudioContext')
+            audio = new Ctor()
+        }
         return audio
     }
 
@@ -31,11 +35,8 @@ export function useAmbientSound() {
         const length = context.sampleRate * 2
         const buffer = context.createBuffer(1, length, context.sampleRate)
         const data = buffer.getChannelData(0)
-        let last = 0
         for (let index = 0; index < length; index += 1) {
-            const white = Math.random() * 2 - 1
-            last = (last + 0.02 * white) / 1.02
-            data[index] = last * 3.5
+            data[index] = Math.random() * 2 - 1
         }
         return buffer
     }
@@ -73,9 +74,13 @@ export function useAmbientSound() {
         }
     }
 
-    function start(next: Exclude<AmbientKind, 'off'>): void {
+    async function start(next: Exclude<AmbientKind, 'off'>): Promise<void> {
         const context = ensureContext()
-        void context.resume()
+        try {
+            if (context.state !== 'running') await context.resume()
+        } catch (error) {
+            console.error('[ambient] resume', error)
+        }
         stopSource()
 
         source = context.createBufferSource()
@@ -87,15 +92,16 @@ export function useAmbientSound() {
 
         filter = context.createBiquadFilter()
         if (next === 'rain') {
-            filter.type = 'highpass'
-            filter.frequency.value = 1200
+            filter.type = 'lowpass'
+            filter.frequency.value = 4500
+            filter.Q.value = 0.5
         } else if (next === 'stream') {
             filter.type = 'bandpass'
             filter.frequency.value = 900
-            filter.Q.value = 0.8
+            filter.Q.value = 0.7
         } else {
             filter.type = 'lowpass'
-            filter.frequency.value = 6000
+            filter.frequency.value = 9000
         }
 
         source.connect(filter)
@@ -103,24 +109,28 @@ export function useAmbientSound() {
         gain.connect(context.destination)
         source.start()
 
-        if (next !== 'white') {
+        if (next === 'rain' || next === 'stream') {
             lfo = context.createOscillator()
-            lfo.frequency.value = next === 'rain' ? 0.18 : 0.32
+            lfo.frequency.value = next === 'rain' ? 0.15 : 0.55
             lfoGain = context.createGain()
-            lfoGain.gain.value = next === 'rain' ? 0.12 : 0.2
+            lfoGain.gain.value = next === 'rain' ? 0.04 : 0.08
             lfo.connect(lfoGain)
             lfoGain.connect(gain.gain)
             lfo.start()
         }
     }
 
-    function setKind(next: AmbientKind): void {
+    async function setKind(next: AmbientKind): Promise<void> {
         kind.value = next
         if (next === 'off') {
             stopSource()
             return
         }
-        start(next)
+        try {
+            await start(next)
+        } catch (error) {
+            console.error('[ambient] start', error)
+        }
     }
 
     function setVolume(value: number): void {

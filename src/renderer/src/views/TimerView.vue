@@ -361,7 +361,7 @@ onUnmounted(() => {
               class="ambient-card"
               :class="{ 'ambient-card--active': ambient.kind.value === key }"
               :aria-pressed="ambient.kind.value === key"
-              @click="ambient.setKind(key)"
+              @click="void ambient.setKind(key)"
             >
               <span class="ambient-card__icon">
                 <component :is="AMBIENT_ICONS[key]" :size="20" :filled="ambient.kind.value === key" />
@@ -379,7 +379,7 @@ onUnmounted(() => {
               max="1"
               step="0.05"
               :value="ambient.volume.value"
-              :disabled="ambient.kind.value === 'mute'"
+              :disabled="ambient.kind.value === 'off'"
               aria-label="环境音音量"
               @input="onAmbientVolume"
             />

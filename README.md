@@ -38,7 +38,7 @@
 
 ### 桌面版（归档）
 
-- 从 Releases 下载 `Setup.2.2.3.exe`（安装版）或 `Portable.2.2.3.exe`（便携版）。
+- 从 Releases 下载 `Setup.2.2.4.exe`（安装版）或 `Portable.2.2.4.exe`（便携版）。
 - 默认离线、零网络请求；数据位于系统用户目录的 `data/moyu.json`，可导出 JSON 备份。
 - 2.0 起不再新增功能，协议与网页版保持兼容。
 
